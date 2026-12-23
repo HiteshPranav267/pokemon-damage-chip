@@ -237,6 +237,10 @@ for (const example of EXAMPLES) {
 // ---- The layouts. results.js is written by model/src/bin/report.rs from the real reports.
 if (typeof RESULTS !== "undefined") {
   $("chip").hidden = false;
+  document.querySelectorAll("#layouts figure").forEach((figure, n) => {
+    figure.style.setProperty("--w", DIE_WIDTH_UM[n]);
+    figure.querySelector("figcaption").textContent += `, ${Math.round(DIE_WIDTH_UM[n])} µm wide`;
+  });
   document.querySelector("#results tbody").innerHTML = RESULTS.map(([name, small, fast]) =>
     `<tr><th scope="row">${name}</th><td>${small}</td><td>${fast}</td></tr>`).join("");
 }

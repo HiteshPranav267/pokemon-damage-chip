@@ -2,7 +2,7 @@
 // shared by seven operations. One calculation at a time.
 //
 // It works for 123 clock cycles, always. From the clock edge that accepts the inputs to
-// the edge that can hand over the answer is 124 edges. (The fast version needs 34.)
+// the edge that can hand over the answer is 124 edges. (The fast version needs 37.)
 // model/src/machine.rs is the same machine in Rust, and is compared cycle by cycle.
 //
 // Inputs must be in range (level 1-100, stats 1-999, random 217-255). Outside that the

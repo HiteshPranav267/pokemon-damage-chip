@@ -23,6 +23,7 @@ SYNTH_STRATEGY: DELAY 0
 # Repair slow signals once more when the wire routes are known.
 RUN_POST_GRT_DESIGN_REPAIR: true
 # The repair looks at the typical corner, but the limit is broken in the slow corner, where
-# signals rise nearly twice as slowly. So aim for half of the limit.
-DESIGN_REPAIR_MAX_SLEW_PCT: 50
-GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 50
+# signals rise nearly twice as slowly. So aim well below the limit. (With 50 the repair step
+# never finished.)
+DESIGN_REPAIR_MAX_SLEW_PCT: 40
+GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 40

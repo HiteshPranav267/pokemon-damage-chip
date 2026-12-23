@@ -59,5 +59,11 @@ fn main() {
         println!("| {label} | {s} | {f} |");
         page += &format!("  [\"{label}\", \"{s}\", \"{f}\"],\n");
     }
-    fs::write("../ui/results.js", page + "];\n").expect("could not write ui/results.js");
+    // The die is given as "x0 y0 x1 y1" in micrometres. The page needs the widths, for the scale.
+    let width = |m: &HashMap<String, String>| {
+        let corners = m["design__die__bbox"].trim_matches('"').to_string();
+        corners.split(' ').nth(2).unwrap().to_string()
+    };
+    page += &format!("];\nconst DIE_WIDTH_UM = [{}, {}];\n", width(&small), width(&fast));
+    fs::write("../ui/results.js", page).expect("could not write ui/results.js");
 }

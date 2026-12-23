@@ -22,4 +22,5 @@ do
   grep -q 'already in use' "$RUNS/lock.log" || { cat "$RUNS/lock.log"; exit 1; }
   sleep 10
 done
-docker start --attach ece-heavy
+# A repair step can loop forever, so give up after 40 minutes. This container is ours.
+timeout 40m docker start --attach ece-heavy || { docker stop ece-heavy > /dev/null 2>&1; exit 1; }

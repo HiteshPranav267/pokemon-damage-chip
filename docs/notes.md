@@ -366,7 +366,7 @@ them were forbidden.
 
 ### What the two versions are made of
 Before layout, in generic gates (`scripts/gates.sh`): 1,007 cells for the small version and 5,260 for the
-fast one. The difference is mostly storage. The small one has 112 flip-flops, and the fast one about
+fast one. The difference is mostly storage. The small one has 113 flip-flops, and the fast one about
 1,565, because each of 34 stages must remember its own calculation.
 
 <details><summary>Three questions for stage 5</summary>

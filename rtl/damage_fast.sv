@@ -1,4 +1,4 @@
-// Fast version: a 34-stage pipeline. It accepts a new calculation every clock cycle.
+// Fast version: a 37-stage pipeline. It accepts a new calculation every clock cycle.
 //
 // The only real divider is the one for defence: 23 div_step blocks with registers in
 // between. The other divisors never change, so they become multiplications.
@@ -26,7 +26,7 @@ module damage_fast (
     output logic [12:0] damage,
     output logic        miss        // the type effects brought the damage to 0
 );
-  localparam int STAGES = 34;
+  localparam int STAGES = 37;
   localparam int SIDE_BITS = 14;     // the size of side_t below
 
   // Inputs that are needed after the divider travel alongside it.
@@ -42,12 +42,20 @@ module damage_fast (
   logic [STAGES-1:0] valid;
   logic move;                        // everything shifts one stage forward
   assign move      = !out_valid || out_ready;
-  assign in_ready  = move;
+  // The same value as "move", from a register of its own. "move" has to reach every
+  // register, and at the end of that long tree of buffers it is too late for an output pin.
+  logic out_empty;
+  assign in_ready  = out_empty || out_ready;
   assign out_valid = valid[STAGES-1];
 
   always_ff @(posedge clk) begin
-    if (!rst_n) valid <= '0;
-    else if (move) valid <= {valid[STAGES-2:0], in_valid};
+    if (!rst_n) begin
+      valid     <= '0;
+      out_empty <= 1'b1;
+    end else if (move) begin
+      valid     <= {valid[STAGES-2:0], in_valid};
+      out_empty <= !valid[STAGES-2];
+    end
   end
 
   // ---- Stage 1: one-byte stats, doubled level
@@ -91,8 +99,19 @@ module damage_fast (
     side3    <= side2;
   end
 
-  // ---- Stage 4: times attack. This loads row 0 of the divider.
-  // ---- Stages 5 to 27: divide by defence, one quotient bit per stage.
+  // ---- Stages 4 and 5: times attack. One stage multiplies by the top and bottom half of
+  // attack, the next adds the two. The sum loads row 0 of the divider.
+  logic [18:0] top4, bottom4;
+  logic [ 7:0] defence4;
+  side_t side4;
+  always_ff @(posedge clk) if (move) begin
+    top4     <= product3 * attack3[7:4];
+    bottom4  <= product3 * attack3[3:0];
+    defence4 <= defence3;
+    side4    <= side3;
+  end
+
+  // ---- Stages 6 to 28: divide by defence, one quotient bit per stage.
   logic [23:0][22:0] x;              // row n is the value after n division steps
   logic [23:0][ 7:0] rem;
   logic [23:0][ 7:0] div;
@@ -101,10 +120,10 @@ module damage_fast (
   logic [23:0][SIDE_BITS-1:0] side;
 
   always_ff @(posedge clk) if (move) begin
-    x[0]    <= product3 * attack3;
+    x[0]    <= {top4, 4'd0} + {4'd0, bottom4};
     rem[0]  <= 8'd0;
-    div[0]  <= defence3;
-    side[0] <= side3;
+    div[0]  <= defence4;
+    side[0] <= side4;
   end
 
   for (genvar n = 0; n < 23; n++) begin : g_div
@@ -122,82 +141,95 @@ module damage_fast (
     end
   end
 
-  // ---- Stages 28 to 31: divide by 50 and cap at 997
+  // ---- Stages 29 to 32: divide by 50 and cap at 997
   // Halve, then multiply by 5243/131072, just above 1/25. In one stage this was far too
-  // slow, so the multiplication is split: 5243 = 81 * 64 + 59.
+  // slow, so the multiplication is split: 5243 = 82 * 64 - 5.
 
-  // Stage 28: halve. Above 16 bits the answer is far over the cap, so cut to 65535 first.
-  logic [14:0] half28;
-  side_t side28;
-  always_ff @(posedge clk) if (move) begin
-    half28 <= (|x[23][22:16]) ? 15'h7FFF : x[23][15:1];
-    side28 <= side[23];
-  end
-
-  // Stage 29: the two smaller multiplications
-  logic [21:0] times81;
-  logic [20:0] times59;
+  // Stage 29: halve. Above 16 bits the answer is far over the cap, so cut to 65535 first.
+  logic [14:0] half29;
   side_t side29;
   always_ff @(posedge clk) if (move) begin
-    times81 <= half28 * 7'd81;
-    times59 <= half28 * 6'd59;
-    side29  <= side28;
+    half29 <= (|x[23][22:16]) ? 15'h7FFF : x[23][15:1];
+    side29 <= side[23];
   end
 
-  // Stage 30: put them together
-  logic [27:0] product30;
+  // Stage 30: the two smaller multiplications
+  logic [21:0] times82;
+  logic [17:0] times5;
   side_t side30;
   always_ff @(posedge clk) if (move) begin
-    product30 <= {times81, 6'd0} + {7'd0, times59};
-    side30    <= side29;
+    times82 <= half29 * 7'd82;
+    times5  <= half29 * 3'd5;
+    side30  <= side29;
   end
 
-  // Stage 31: drop 17 bits and cap
-  logic [10:0] fiftieth;
-  assign fiftieth = product30[27:17];
-  logic [9:0] capped31;
+  // Stage 31: put them together
+  logic [27:0] product31;
   side_t side31;
   always_ff @(posedge clk) if (move) begin
-    capped31 <= (fiftieth > 11'd997) ? 10'd997 : fiftieth[9:0];
-    side31   <= side30;
+    product31 <= {times82, 6'd0} - {10'd0, times5};
+    side31    <= side30;
   end
 
-  // ---- Stage 32: + 2, same-type bonus, both type effects
+  // Stage 32: drop 17 bits and cap
+  logic [10:0] fiftieth;
+  assign fiftieth = product31[27:17];
+  logic [9:0] capped32;
+  side_t side32;
+  always_ff @(posedge clk) if (move) begin
+    capped32 <= (fiftieth > 11'd997) ? 10'd997 : fiftieth[9:0];
+    side32   <= side31;
+  end
+
+  // ---- Stage 33: + 2, same-type bonus, both type effects
   logic [12:0] finished;
   finish u_finish (
-      .capped(capped31), .no_power(side31.no_power), .same_type(side31.same_type),
-      .effect1(side31.effect1), .effect2(side31.effect2), .damage(finished)
+      .capped(capped32), .no_power(side32.no_power), .same_type(side32.same_type),
+      .effect1(side32.effect1), .effect2(side32.effect2), .damage(finished)
   );
 
-  logic [12:0] damage32;
-  logic [ 7:0] random32;
-  logic        no_power32;
-  always_ff @(posedge clk) if (move) begin
-    damage32   <= finished;
-    random32   <= (finished > 13'd1) ? side31.random : 8'd255;  // x * 255 / 255 = x
-    no_power32 <= side31.no_power;
-  end
-
-  // ---- Stage 33: times the random value
-  logic [20:0] product33;
+  logic [12:0] damage33;
+  logic [ 7:0] random33;
   logic        no_power33;
   always_ff @(posedge clk) if (move) begin
-    product33  <= damage32 * random32;
-    no_power33 <= no_power32;
+    damage33   <= finished;
+    random33   <= (finished > 13'd1) ? side32.random : 8'd255;  // x * 255 / 255 = x
+    no_power33 <= side32.no_power;
   end
 
-  // ---- Stage 34: divide by 255 with two additions
-  logic [20:0] m;                    // product + 1, at most 1,527,961
-  logic [20:0] inner;
-  logic [20:0] outer;
-  assign m     = product33 + 21'd1;
-  assign inner = m + {8'd0, m[20:8]};
-  assign outer = m + {8'd0, inner[20:8]};
-
-  logic no_power34;
+  // ---- Stages 34 and 35: times the random value, in two halves like attack.
+  // The + 1 is the first part of dividing by 255.
+  logic [16:0] top34, bottom34;
+  logic        no_power34;
   always_ff @(posedge clk) if (move) begin
-    damage     <= outer[20:8];
+    top34      <= damage33 * random33[7:4];
+    bottom34   <= damage33 * random33[3:0];
     no_power34 <= no_power33;
   end
-  assign miss = (damage == 13'd0) && !no_power34;
+
+  logic [20:0] m35;                  // at most 5992 * 255 + 1 = 1,527,961
+  logic        no_power35;
+  always_ff @(posedge clk) if (move) begin
+    m35        <= {top34, 4'd0} + {4'd0, bottom34} + 21'd1;
+    no_power35 <= no_power34;
+  end
+
+  // ---- Stages 36 and 37: divide by 255, one addition each
+  logic [20:0] inner36, m36;
+  logic        no_power36;
+  always_ff @(posedge clk) if (move) begin
+    inner36    <= m35 + {8'd0, m35[20:8]};
+    m36        <= m35;
+    no_power36 <= no_power35;
+  end
+
+  logic [20:0] outer;
+  assign outer = m36 + {8'd0, inner36[20:8]};
+
+  logic no_power37;
+  always_ff @(posedge clk) if (move) begin
+    damage     <= outer[20:8];
+    no_power37 <= no_power36;
+  end
+  assign miss = (damage == 13'd0) && !no_power37;
 endmodule
