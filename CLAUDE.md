@@ -23,4 +23,6 @@ original game quirks we leave out.
 - Explain what each flow step does before running it.
 
 ## Status
-Not started. Next: stage 1.
+Stage 1 done (2026-12-23): Rust model checked against pret/pokered, tests, and an interactive page in
+ui/. The formula above leaves out several steps; see the table in docs/notes.md.
+Next: stage 2. First decide what the chip does when scaled defence is 0.

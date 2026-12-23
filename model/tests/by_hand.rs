@@ -100,3 +100,11 @@ fn out_of_range_inputs_are_refused() {
         assert!(calculate(&bad).is_err(), "accepted {bad:?}");
     }
 }
+
+/// The web page makes this claim in one of its examples.
+#[test]
+fn one_point_of_attack_can_add_three_damage() {
+    let i = Inputs { defence: 103, same_type: false, effect: [10, 10], random: 255, ..START };
+    assert_eq!(outcome(Inputs { attack: 255, ..i }), Outcome::Hit(89));
+    assert_eq!(outcome(Inputs { attack: 256, ..i }), Outcome::Hit(92));
+}

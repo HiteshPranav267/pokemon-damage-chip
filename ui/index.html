@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gen 1 damage, one rounding at a time</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Gen 1 damage, one rounding at a time</h1>
+  <p>Change a number and follow it down the list. Every division drops a remainder, and those
+  small losses are why the order of the steps matters.</p>
+</header>
+
+<main>
+  <form id="inputs" autocomplete="off">
+    <fieldset>
+      <legend>Attacker and target</legend>
+      <div class="num"><label for="level">Level</label>
+        <input type="range" data-for="level" min="1" max="100" aria-label="Level slider">
+        <input type="number" id="level" min="1" max="100" value="50"></div>
+      <div class="num"><label for="power">Move power</label>
+        <input type="range" data-for="power" min="0" max="255" aria-label="Move power slider">
+        <input type="number" id="power" min="0" max="255" value="80"></div>
+      <div class="num"><label for="attack">Attack</label>
+        <input type="range" data-for="attack" min="1" max="999" aria-label="Attack slider">
+        <input type="number" id="attack" min="1" max="999" value="120"></div>
+      <div class="num"><label for="defence">Defence</label>
+        <input type="range" data-for="defence" min="1" max="999" aria-label="Defence slider">
+        <input type="number" id="defence" min="1" max="999" value="100"></div>
+      <div class="num"><label for="random">Random value</label>
+        <input type="range" data-for="random" min="217" max="255" aria-label="Random value slider">
+        <input type="number" id="random" min="217" max="255" value="236"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Modifiers</legend>
+      <label class="tick"><input type="checkbox" id="same" checked> Same-type bonus</label>
+      <label class="tick"><input type="checkbox" id="critical"> Critical hit</label>
+      <div class="pick"><label for="effect1">Effect applied first</label>
+        <select id="effect1"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
+        <option value="10">normal (×1)</option><option value="20" selected>strong (×2)</option></select></div>
+      <div class="pick"><label for="effect2">Effect applied second</label>
+        <select id="effect2"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
+        <option value="10" selected>normal (×1)</option><option value="20">strong (×2)</option></select></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Try one of these</legend>
+      <div id="examples"></div>
+      <p id="why" aria-live="polite"></p>
+    </fieldset>
+  </form>
+
+  <section class="screen" aria-label="Calculation">
+    <p id="answer" aria-live="polite">Loading the model…</p>
+    <table>
+      <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col">Kept</th>
+      <th scope="col">Thrown away</th></tr></thead>
+      <tbody id="steps"></tbody>
+    </table>
+    <p class="key">Kept values on a dark background are the ones that moved with your last change.</p>
+
+    <h2>All 39 random values</h2>
+    <p id="range"></p>
+    <div id="cells"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Unofficial fan project for learning digital design. Not affiliated with or endorsed by Nintendo,
+  Game Freak or The Pokémon Company. The numbers come from the Rust model in <code>model/</code>,
+  compiled to WebAssembly.</p>
+</footer>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
