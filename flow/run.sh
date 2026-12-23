@@ -8,7 +8,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$1; mkdir -p "$2"; RUNS=$(cd "$2" && (pwd -W 2> /dev/null || pwd)); shift 2
-rm -rf "$RUNS/rtl" "$RUNS/flow"; cp -r rtl flow "$RUNS/"
+# Remove the old run first, so stale results can never be read as new ones.
+rm -rf "$RUNS/rtl" "$RUNS/flow" "$RUNS/runs/$VERSION"; cp -r rtl flow "$RUNS/"
 
 export MSYS_NO_PATHCONV=1      # stops Git Bash from rewriting /work and /pdk
 # The fixed container name works as a lock: Docker refuses to create a second one, so only

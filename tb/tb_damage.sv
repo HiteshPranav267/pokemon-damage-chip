@@ -7,8 +7,10 @@
 // Plusargs: +vectors=<file> +seed=<n> +stall=<percent of cycles> +trace=<n inputs>
 `ifdef FAST
 `define DUT damage_fast
+`define DUT_NAME "damage_fast"
 `else
 `define DUT damage_small
+`define DUT_NAME "damage_small"
 `endif
 
 module tb_damage;
@@ -45,13 +47,14 @@ module tb_damage;
       .out_valid, .out_ready, .damage(got.damage), .miss(got.miss)
   );
 
-  // Expected answers and accept times, oldest first.
-  answer_t expected[$];
+  // Expected answers and accept times, oldest first. Plain bits, because Icarus Verilog has
+  // no queues of structs.
+  logic [13:0] expected[$];
   longint  accepted_at[$];
-  request_t accepted_req[$];
+  logic [48:0] accepted_req[$];
 
   string file_name;
-  int file, seed, stall, trace_left;
+  int file, seed, seed_state, stall, trace_left;
   int sent = 0, checked = 0, errors = 0;
   longint cycle = 0, first_out = 0, last_out = 0, min_latency = 1 << 30, max_latency = 0;
   longint in_stalls = 0, out_stalls = 0;
@@ -69,7 +72,8 @@ module tb_damage;
     if (!$value$plusargs("trace=%d", trace_left)) trace_left = 0;
     file = $fopen(file_name, "r");
     if (file == 0) $fatal(1, "cannot open %s", file_name);
-    void'($urandom(seed));
+    seed_state = seed;               // $urandom may change its argument
+    void'($urandom(seed_state));
     repeat (4) @(posedge clk);
     rst_n <= 1;
   end
@@ -158,7 +162,7 @@ module tb_damage;
 `endif
 
   task automatic finish_up();
-    $display("%s: sent %0d, checked %0d, errors %0d", `"`DUT`", sent, checked, errors);
+    $display("%s: sent %0d, checked %0d, errors %0d", `DUT_NAME, sent, checked, errors);
     $display("seed %0d, stall %0d%%, waiting cycles: input %0d, output %0d",
              seed, stall, in_stalls, out_stalls);
     $display("latency %0d to %0d cycles, average spacing %.3f cycles", min_latency, max_latency,

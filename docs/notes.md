@@ -326,3 +326,56 @@ wrong. The fast version has 5,260 generic cells and the small one 1,007.
 3. Why add random stalls?
    *Without them, bugs in holding data or stopping the pipeline never show.*
 </details>
+
+## Stage 5: synthesis and timing
+
+Target: SKY130 (130 nm), the high-density cell library, a 10 ns clock (100 MHz).
+
+### Reading a timing report
+The first layout of the small version missed the clock by 1.56 ns in the slow corner. The report lists
+every cell on the worst path. Shortened:
+
+| Time (ns) | Where the signal is |
+|---|---|
+| 0.8 | The clock edge arrives at the flip-flop (it has to travel through the clock tree) |
+| 1.6 | Leaves register `x` |
+| 2.7 | Through a buffer that turned out to be a *delay cell* |
+| 5.7 | Compared with 997 |
+| 8.8 | + 2 and the bonus added |
+| 10.1 | Type effects done, then "is it more than 1?" |
+| 11.7 | Arrives at register `op` |
+
+The next edge comes at 10 ns, plus about 0.5 ns of clock travel, minus setup time. 11.7 is too late.
+
+### What was wrong, and what fixed it
+A slower clock would have made the numbers green without teaching anything, so the clock stayed at
+10 ns and the design changed.
+
+| Problem | Seen in | Fix |
+|---|---|---|
+| Cap, + 2, bonus, two type effects and a compare in one cycle | Small, -1.56 ns | One more state, `FINISH`. Costs 1 cycle out of 124 |
+| Cut, multiply by 5243 and compare in one stage | Fast, -5.97 ns | Four stages, with the multiplication split as 81 x 64 + 59 |
+| The tool used delay cells and the weakest buffers to drive 10 loads | Both | Those cells are forbidden in `flow/*.yaml` |
+| Synthesis looked for the smallest area | Both | `SYNTH_STRATEGY: DELAY 0` |
+| Signals too slow to rise in the slow corner | Both | The repair step aims for half the limit |
+
+The buffer problem took three tries. After `clkdlybuf` was forbidden the tool took `buf_1`, then
+`dlygate4sd3`, always the weakest cell still allowed. Small version, worst setup slack: -1.56 at the
+start, -0.32 with the extra state, -0.84 with `dlygate4sd3` as a buffer, and about +0.95 once all of
+them were forbidden.
+
+### What the two versions are made of
+Before layout, in generic gates (`scripts/gates.sh`): 1,007 cells for the small version and 5,260 for the
+fast one. The difference is mostly storage. The small one has 112 flip-flops, and the fast one about
+1,565, because each of 34 stages must remember its own calculation.
+
+<details><summary>Three questions for stage 5</summary>
+
+1. The path takes 11.7 ns and the clock is 10 ns. Name two ways to fix it.
+   *Split the work over two cycles, or make the cells on the path faster. A slower clock also works,
+   but gives up speed.*
+2. Why is setup checked in the slow corner and hold in the quick one?
+   *Setup fails when data is late, hold fails when data changes too early.*
+3. Why does the fast version have so many more flip-flops?
+   *It holds up to 34 calculations at once, and each one needs its own registers.*
+</details>

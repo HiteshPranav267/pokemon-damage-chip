@@ -9,7 +9,20 @@ VERILOG_FILES:
 CLOCK_PORT: clk
 CLOCK_PERIOD: 10          # nanoseconds, so 100 MHz
 FP_CORE_UTIL: 45          # percent of the core filled with cells at the start
-# Delay cells are made to be slow. Without this line the tool used them as ordinary buffers.
+# Delay cells are made to be slow, and buf_1 is too weak for 10 loads. Without these lines the
+# tool used them as ordinary buffers, and the signals rose too slowly in the slow corner.
+# The fanout repair picks the weakest cell it is allowed to use. Hold repair uses buffers instead.
 EXTRA_EXCLUDED_CELLS:
   - sky130_fd_sc_hd__clkdlybuf*
   - sky130_fd_sc_hd__dlymetal6s*
+  - sky130_fd_sc_hd__dlygate4sd*
+  - sky130_fd_sc_hd__buf_1
+  - sky130_fd_sc_hd__clkbuf_1
+# Ask synthesis for speed first. The default asks for the smallest area.
+SYNTH_STRATEGY: DELAY 0
+# Repair slow signals once more when the wire routes are known.
+RUN_POST_GRT_DESIGN_REPAIR: true
+# The repair looks at the typical corner, but the limit is broken in the slow corner, where
+# signals rise nearly twice as slowly. So aim for half of the limit.
+DESIGN_REPAIR_MAX_SLEW_PCT: 50
+GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 50
