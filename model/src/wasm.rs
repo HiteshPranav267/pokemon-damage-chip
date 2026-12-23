@@ -138,6 +138,6 @@ pub extern "C" fn ui_machine(
 /// The four numbers were measured in simulation (docs/notes.md, stage 4).
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_cycles(fast: u32, n: u32) -> u32 {
-    let (first, spacing) = if fast != 0 { (37, 1) } else { (124, 125) };
+    let (first, spacing) = if fast != 0 { (39, 1) } else { (124, 125) };
     first + spacing * (n - 1)
 }

@@ -9,5 +9,5 @@ damage 1 is not skipped~damage_small.sv~small~finished > 13'd1~finished > 13'd0
 damage 1 is not skipped~damage_fast.sv~fast~finished > 13'd1~finished > 13'd0
 divide by 255 loses a carry~damage_fast.sv~fast~inner36    <= m35 + {8'd0, m35[20:8]}~inner36    <= m35
 answer is not held~damage_small.sv~small~DONE: if (out_ready) state~DONE: if (1'b1) state
-pipeline ignores the stall~damage_fast.sv~fast~move      = !out_valid || out_ready~move      = 1'b1
-one register ignores the stall~damage_fast.sv~fast~if (move) begin\n    m35~begin\n    m35
+lets in two too many~damage_fast.sv~fast~ROOM = 40;~ROOM = 42;
+waiting answer is overwritten~answer_fifo.sv~fast~&& (!out_valid || out_ready)~&& 1'b1

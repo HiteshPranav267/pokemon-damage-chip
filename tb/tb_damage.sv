@@ -60,6 +60,7 @@ module tb_damage;
   longint in_stalls = 0, out_stalls = 0;
   answer_t next_answer;
   bit file_done = 0;
+  int long_stall = 0;
 
   function automatic bit go();     // true unless we should stall this cycle
     return ($urandom_range(99) >= stall);
@@ -104,7 +105,11 @@ module tb_damage;
     end
 
     // ---- Output side
-    out_ready <= go();
+    // With stalls on, sometimes stop taking answers for 100 cycles. Short random stalls would
+    // never fill the waiting room of the fast version.
+    if (long_stall > 0) long_stall <= long_stall - 1;
+    else if (stall > 0 && $urandom_range(999) == 0) long_stall <= 100;
+    out_ready <= go() && long_stall == 0;
     if (out_valid && !out_ready) out_stalls <= out_stalls + 1;
     if (out_valid && out_ready) begin
       if (expected.size() == 0) begin

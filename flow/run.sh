@@ -20,7 +20,7 @@ until docker create --rm --name ece-heavy --memory 4g --cpus 4 \
   --overwrite "$@" "flow/$VERSION.yaml" > /dev/null 2> "$RUNS/lock.log"
 do
   grep -q 'already in use' "$RUNS/lock.log" || { cat "$RUNS/lock.log"; exit 1; }
-  sleep 10
+  sleep 0.3
 done
 # A repair step can loop forever, so give up after 40 minutes. This container is ours.
 timeout 40m docker start --attach ece-heavy || { docker stop ece-heavy > /dev/null 2>&1; exit 1; }

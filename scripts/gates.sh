@@ -10,7 +10,7 @@ source scripts/build_tb.sh
 for v in small fast; do
   mkdir -p "$OUT/gates_$v"
   yosys -q -l "$OUT/gates_$v.yosys.log" -p "
-    read_verilog -sv rtl/prepare.sv rtl/finish.sv rtl/div_step.sv rtl/damage_$v.sv
+    read_verilog -sv rtl/prepare.sv rtl/finish.sv rtl/div_step.sv rtl/answer_fifo.sv rtl/damage_$v.sv
     synth -flatten -top damage_$v
     check -assert
     select -assert-none t:\$_DLATCH*
