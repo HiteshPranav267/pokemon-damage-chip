@@ -68,7 +68,7 @@ module damage_small (
   assign damage    = x[12:0];
   assign miss      = (x[12:0] == 13'd0) && !no_power;
 
-  // Control: only the state needs a reset.
+  // Control
   always_ff @(posedge clk) begin
     if (!rst_n) state <= IDLE;
     else begin
@@ -84,7 +84,8 @@ module damage_small (
     end
   end
 
-  // Datapath: every register is loaded before it is used, so no reset.
+  // Datapath: every register is loaded before it is used, so it needs no reset. "step" gets
+  // one anyway: without it, a simulation of the finished netlist never sees it as known.
   always_ff @(posedge clk) begin
     unique case (state)
       IDLE: begin
@@ -143,5 +144,7 @@ module damage_small (
 
       default: ;  // DONE: hold everything until the answer is taken
     endcase
+
+    if (!rst_n) step <= 3'd0;
   end
 endmodule

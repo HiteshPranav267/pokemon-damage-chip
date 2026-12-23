@@ -158,7 +158,7 @@ Division is the expensive part. Look at each divisor before building one:
 | Type effects, x 0.5, 1 or 2 | Shift | Wires and a multiplexer |
 | Same-type bonus, half | Shift and add | One adder |
 | 5 | x 205, then drop 10 bits | A small multiplier |
-| 50 | Halve, x 5243, then drop 17 bits | Two small multipliers and an adder |
+| 50 | Halve, x 5243, then drop 17 bits | Two small multipliers and a subtractor |
 | 255 | Add shifted copies | Two adders and a + 1 |
 | **Defence** | None. It changes every time | A real divider |
 
@@ -176,11 +176,11 @@ overflowed 32 bits. A shorter one, `(m + (m >> 8) + (m >> 16)) >> 8`, gives 253 
 | Idea | One 1-bit multiplier and one 1-bit divider, used in turns | A pipeline where every step has its own hardware |
 | Divisions by 5, 50, 255 | On the shared divider | By multiplication |
 | Division by defence | 23 cycles on the shared divider | 23 copies of the divider step, in a row |
-| Accepting edge to answer edge | 124 cycles | 34 cycles |
+| Accepting edge to answer edge | 124 cycles | 37 cycles |
 | New calculation | Every 125 cycles | Every cycle |
 
-It is one worker doing seven jobs, against an assembly line with 34 stations. The line does not
-finish the *first* item 125 times sooner. It is under 4 times sooner for one, and 125 times faster
+It is one worker doing seven jobs, against an assembly line with 37 stations. The line does not
+finish the *first* item 125 times sooner. It is 3.4 times sooner for one, and 125 times faster
 for a long queue.
 
 The small one's cycle count: 4 divisions of 23, 3 multiplications of 8, and 6 cycles in between to
@@ -202,7 +202,7 @@ A possible saving in the fast one, not done: a quotient above 65535 always ends 
 2. Why does dividing by 50 not need a divider, while dividing by defence does?
    *50 never changes, so 1/50 can be worked out in advance. Defence is different every time.*
 3. The fast version is not 125 times quicker for a single calculation. Why?
-   *A pipeline improves throughput. One item still has to pass through all 34 stages.*
+   *A pipeline improves throughput. One item still has to pass through all 37 stages.*
 </details>
 
 ## Stage 3: the SystemVerilog
@@ -213,7 +213,7 @@ A possible saving in the fast one, not done: a quotient above 65535 always ends 
 | `rtl/finish.sv` | + 2, bonus and type effects. Shared |
 | `rtl/div_step.sv` | One line of long division. Shared |
 | `rtl/damage_small.sv` | State machine around one multiplier and one divider |
-| `rtl/damage_fast.sv` | The 34-stage pipeline |
+| `rtl/damage_fast.sv` | The 37-stage pipeline |
 
 ### Long division in binary
 The same as on paper, but each digit is only 0 or 1, so the only question is "does it fit?".
@@ -240,7 +240,8 @@ answer in cycles 10 to 13, and hands it over at the end of 13. The fast version 
 stopping the whole pipeline. That is simple, but one signal (`move`) has to reach every register.
 
 ### Choices worth explaining in an interview
-- Only the control registers are reset. The data registers are always loaded before they are used.
+- Only the control registers are reset (`state`, `step`, `valid`). The data registers are always loaded
+  before they are used.
 - An input outside its range gives a meaningless answer but never a hang.
 - Type effects use a 2-bit code (0: x0, 1: x0.5, 2: x1, 3: x2), so there is no illegal value.
 - The lint warning "bits not used" is switched off, because dropping low bits is how we divide. All
@@ -269,7 +270,7 @@ The Rust model writes a file. Each line is one set of inputs and the right answe
 | Scoreboard | A queue of expected answers, oldest first |
 | Checker | Compares, and also checks that a waiting answer never changes |
 
-Example of why the queue is needed: in the fast version 34 calculations can be inside at once. When an
+Example of why the queue is needed: in the fast version 37 calculations can be inside at once. When an
 answer comes out, it belongs to the *oldest* one that went in.
 
 ### What was run
@@ -315,12 +316,12 @@ does it match the netlist?", never "is the netlist right?".
 
 The fix was to use plain bits for the array. `bash scripts/gates.sh` now synthesises both versions and
 runs the same testbench on the resulting gates: 138,240 corners and 20,000 random inputs each, 0
-wrong. The fast version has 5,260 generic cells and the small one 1,007.
+wrong. The fast version has 5,148 generic cells and the small one 1,008.
 
 <details><summary>Three questions for stage 4</summary>
 
 1. Why does the testbench need a queue for the fast version?
-   *Up to 34 calculations are inside at once, so the expected answers must wait in order.*
+   *Up to 37 calculations are inside at once, so the expected answers must wait in order.*
 2. Random vectors missed one planted mistake. What does that teach?
    *Random inputs rarely reach special cases. Corner cases must be chosen on purpose.*
 3. Why add random stalls?
@@ -354,7 +355,9 @@ A slower clock would have made the numbers green without teaching anything, so t
 | Problem | Seen in | Fix |
 |---|---|---|
 | Cap, + 2, bonus, two type effects and a compare in one cycle | Small, -1.56 ns | One more state, `FINISH`. Costs 1 cycle out of 124 |
-| Cut, multiply by 5243 and compare in one stage | Fast, -5.97 ns | Four stages, with the multiplication split as 81 x 64 + 59 |
+| Cut, multiply by 5243 and compare in one stage | Fast, -5.97 ns | Four stages, with the multiplication split as 82 x 64 - 5 |
+| The two big multiplications, and both additions of the 255 trick, in one stage each | Fast, -1.26 ns | Two stages each. A multiplier is split into two halves of 4 bits |
+| `in_ready` came from the far end of the buffer tree that stops the pipeline | Fast, -2.38 ns | It has a register of its own |
 | The tool used delay cells and the weakest buffers to drive 10 loads | Both | Those cells are forbidden in `flow/*.yaml` |
 | Synthesis looked for the smallest area | Both | `SYNTH_STRATEGY: DELAY 0` |
 | Signals too slow to rise in the slow corner | Both | The repair step aims for half the limit |
@@ -365,9 +368,9 @@ start, -0.32 with the extra state, -0.84 with `dlygate4sd3` as a buffer, and abo
 them were forbidden.
 
 ### What the two versions are made of
-Before layout, in generic gates (`scripts/gates.sh`): 1,007 cells for the small version and 5,260 for the
+Before layout, in generic gates (`scripts/gates.sh`): 1,008 cells for the small version and 5,148 for the
 fast one. The difference is mostly storage. The small one has 113 flip-flops, and the fast one about
-1,565, because each of 34 stages must remember its own calculation.
+1,565, because each of 37 stages must remember its own calculation.
 
 <details><summary>Three questions for stage 5</summary>
 
@@ -377,5 +380,42 @@ fast one. The difference is mostly storage. The small one has 113 flip-flops, an
 2. Why is setup checked in the slow corner and hold in the quick one?
    *Setup fails when data is late, hold fails when data changes too early.*
 3. Why does the fast version have so many more flip-flops?
-   *It holds up to 34 calculations at once, and each one needs its own registers.*
+   *It holds up to 37 calculations at once, and each one needs its own registers.*
 </details>
+
+## Stage 6: from gates to a layout
+
+### What each step of the flow does
+LibreLane runs open-source tools in order and hands each one's result to the next.
+
+| Step | Tool | What it does | What can go wrong |
+|---|---|---|---|
+| Lint | Verilator | Reads the SystemVerilog and warns about suspicious code | Width mismatches, latches |
+| Synthesis | Yosys, ABC | Turns the code into standard cells (NAND, flip-flop, ...) | Latches you did not ask for |
+| Timing before layout | OpenSTA | Checks timing with no wires yet | Far too slow a design shows here |
+| Floorplan | OpenROAD | Decides the chip size, makes the rows where cells sit, places the pins | Too small: no room for wires |
+| Tap cells and power grid | OpenROAD | Ties the silicon to power and ground, draws the power stripes | Weak supply |
+| Placement | OpenROAD | Puts every cell in a row, close to the cells it talks to | Crowded areas |
+| Clock tree | OpenROAD (TritonCTS) | Builds a tree of buffers so the clock reaches every flip-flop at nearly the same time | Skew, which causes hold problems |
+| Timing repair | OpenROAD | Makes cells stronger or adds buffers and delay cells | Grows the area |
+| Routing | OpenROAD | Draws the metal wires, roughly first and then exactly | Shorts, spacing errors |
+| Antenna repair | OpenROAD | Adds diodes or changes layer on long wires, which collect charge in the factory | Damaged gates |
+| Fill | OpenROAD | Fills the empty places in the rows | |
+| Extraction | OpenRCX | Measures the resistance and capacitance of the real wires | |
+| Timing sign-off | OpenSTA | Timing with the real wires, at 9 corners | Setup or hold violations |
+| GDS | Magic, KLayout | Writes the final drawing the factory would use | |
+| DRC | Magic, KLayout | Checks the drawing against the factory's rules (width, spacing) | |
+| LVS | Magic, Netgen | Reads the circuit back from the drawing and compares it with the netlist | Shorts, opens |
+
+### Setup and hold, with numbers
+- **Setup:** data must arrive *before* the clock edge. With a 10 ns clock, a path taking 8 ns and a
+  flip-flop needing 0.1 ns, the slack is 10 - 8 - 0.1 = 1.9 ns. A slower clock fixes a setup problem.
+- **Hold:** data must stay *after* the edge, long enough to be captured. It is worst on short paths in
+  quick silicon. A slower clock does **not** fix it, so a chip with a hold violation is simply broken.
+
+A **corner** is a combination of silicon speed, temperature and voltage. `ss_100C_1v60` is slow
+silicon, hot, low voltage: the worst for setup. `ff_n40C_1v95` is quick silicon, cold, high voltage:
+the worst for hold. `min`, `nom` and `max` in front are the wire resistance and capacitance. Three of
+each gives nine.
+
+@@RESULTS@@
