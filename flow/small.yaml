@@ -27,3 +27,10 @@ RUN_POST_GRT_DESIGN_REPAIR: true
 # sometimes never finished.)
 DESIGN_REPAIR_MAX_SLEW_PCT: 30
 GRT_DESIGN_REPAIR_MAX_SLEW_PCT: 30
+# Without delay cells, hold repair needs several buffers per path. The fast version has 2,056
+# paths from register to register with almost nothing between, and ran into the default limit of 50.
+PL_RESIZER_HOLD_MAX_BUFFER_PCT: 90
+GRT_RESIZER_HOLD_MAX_BUFFER_PCT: 90
+# Repair timing once more with the wire routes known. Without it, 17 paths from an input pin
+# broke hold in the slow corner: there the clock takes longer to arrive than the input data.
+RUN_POST_GRT_RESIZER_TIMING: true
