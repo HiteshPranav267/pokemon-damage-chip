@@ -176,11 +176,11 @@ overflowed 32 bits. A shorter one, `(m + (m >> 8) + (m >> 16)) >> 8`, gives 253 
 | Idea | One 1-bit multiplier and one 1-bit divider, used in turns | A pipeline where every step has its own hardware |
 | Divisions by 5, 50, 255 | On the shared divider | By multiplication |
 | Division by defence | 23 cycles on the shared divider | 23 copies of the divider step, in a row |
-| Accepting edge to answer edge | 124 cycles | 37 cycles |
+| Accepting edge to answer edge | 124 cycles | 39 cycles |
 | New calculation | Every 125 cycles | Every cycle |
 
 It is one worker doing seven jobs, against an assembly line with 37 stations. The line does not
-finish the *first* item 125 times sooner. It is 3.4 times sooner for one, and 125 times faster
+finish the *first* item 125 times sooner. It is 3.2 times sooner for one, and 125 times faster
 for a long queue.
 
 The small one's cycle count: 4 divisions of 23, 3 multiplications of 8, and 6 cycles in between to
@@ -214,6 +214,7 @@ A possible saving in the fast one, not done: a quotient above 65535 always ends 
 | `rtl/div_step.sv` | One line of long division. Shared |
 | `rtl/damage_small.sv` | State machine around one multiplier and one divider |
 | `rtl/damage_fast.sv` | The 37-stage pipeline |
+| `rtl/answer_fifo.sv` | The waiting room at the end of the pipeline |
 
 ### Long division in binary
 The same as on paper, but each digit is only 0 or 1, so the only question is "does it fit?".
@@ -236,8 +237,19 @@ the bottom.
 - Once `valid` is 1, the sender must hold it and the data until the transfer.
 
 Example: the answer is ready in cycle 10 but the receiver is busy until cycle 13. The chip holds the
-answer in cycles 10 to 13, and hands it over at the end of 13. The fast version does this by
-stopping the whole pipeline. That is simple, but one signal (`move`) has to reach every register.
+answer in cycles 10 to 13, and hands it over at the end of 13.
+
+The fast version cannot simply pause. It has 37 calculations on the way, and pausing means one "stop"
+wire to every register. That was the first design, and it was too slow (see stage 5). Now the pipeline
+always runs, and a small FIFO at the end holds the answers nobody has taken yet. A counter makes sure
+it never overflows:
+
+- Someone goes in: count + 1. An answer is handed over: count - 1.
+- Room for 40, so `in_ready` is 1 only while the count is below 40.
+
+Example: the receiver stops. The 39 calculations inside keep moving and end up in the FIFO. One more may
+go in, the count reaches 40, and `in_ready` goes to 0. Nothing is lost and nothing had to stop.
+This is called credit-based flow control.
 
 ### Choices worth explaining in an interview
 - Only the control registers are reset (`state`, `step`, `valid`). The data registers are always loaded
@@ -253,8 +265,9 @@ stopping the whole pipeline. That is simple, but one signal (`move`) has to reac
    *The top bit becomes the borrow. It tells whether the divisor was too big to fit.*
 2. Why are the data registers not reset?
    *They are always written before they are read. Leaving out the reset saves area and routing.*
-3. What would go wrong if one pipeline register ignored `move`?
-   *During a stall it would be overwritten by the next item. That is one of the planted mistakes.*
+3. Why is there room for 40 answers in the fast version, and what if there were 42 allowed in?
+   *A calculation spends 39 cycles inside, so fewer places would cost speed. Letting in more than there
+   is room for would overwrite an answer. That is one of the planted mistakes.*
 </details>
 
 ## Stage 4: testing the hardware
@@ -270,7 +283,7 @@ The Rust model writes a file. Each line is one set of inputs and the right answe
 | Scoreboard | A queue of expected answers, oldest first |
 | Checker | Compares, and also checks that a waiting answer never changes |
 
-Example of why the queue is needed: in the fast version 37 calculations can be inside at once. When an
+Example of why the queue is needed: in the fast version 40 calculations can be inside at once. When an
 answer comes out, it belongs to the *oldest* one that went in.
 
 ### What was run
@@ -316,16 +329,17 @@ does it match the netlist?", never "is the netlist right?".
 
 The fix was to use plain bits for the array. `bash scripts/gates.sh` now synthesises both versions and
 runs the same testbench on the resulting gates: 138,240 corners and 20,000 random inputs each, 0
-wrong. The fast version has 5,148 generic cells and the small one 1,008.
+wrong. The fast version has 7,065 generic cells and the small one 1,008.
 
 <details><summary>Three questions for stage 4</summary>
 
 1. Why does the testbench need a queue for the fast version?
-   *Up to 37 calculations are inside at once, so the expected answers must wait in order.*
+   *Up to 40 calculations are inside at once, so the expected answers must wait in order.*
 2. Random vectors missed one planted mistake. What does that teach?
    *Random inputs rarely reach special cases. Corner cases must be chosen on purpose.*
 3. Why add random stalls?
-   *Without them, bugs in holding data or stopping the pipeline never show.*
+   *Without them, bugs in holding data never show. The FIFO only fills up in a long stall, so the
+   testbench also stops taking answers for 100 cycles now and then.*
 </details>
 
 ## Stage 5: synthesis and timing
@@ -357,20 +371,33 @@ A slower clock would have made the numbers green without teaching anything, so t
 | Cap, + 2, bonus, two type effects and a compare in one cycle | Small, -1.56 ns | One more state, `FINISH`. Costs 1 cycle out of 124 |
 | Cut, multiply by 5243 and compare in one stage | Fast, -5.97 ns | Four stages, with the multiplication split as 82 x 64 - 5 |
 | The two big multiplications, and both additions of the 255 trick, in one stage each | Fast, -1.26 ns | Two stages each. A multiplier is split into two halves of 4 bits |
-| `in_ready` came from the far end of the buffer tree that stops the pipeline | Fast, -2.38 ns | It has a register of its own |
+| One wire stopped all 1,600 registers when the answer was not taken | Fast, -2.70 ns | The pipeline never stops. A FIFO holds the answers, and a counter limits what goes in |
 | The tool used delay cells and the weakest buffers to drive 10 loads | Both | Those cells are forbidden in `flow/*.yaml` |
 | Synthesis looked for the smallest area | Both | `SYNTH_STRATEGY: DELAY 0` |
 | Signals too slow to rise in the slow corner | Both | The repair step aims for half the limit |
+| Forbidding delay cells made hold repair harder: it hit its limit of 5,541 buffers | Fast | `HOLD_MAX_BUFFER_PCT: 90` instead of 50 |
+| 17 paths from an input pin broke hold in the slow corner, worst -0.10 ns | Fast | A stricter input rule for the layout steps only, see stage 6 |
 
 The buffer problem took three tries. After `clkdlybuf` was forbidden the tool took `buf_1`, then
 `dlygate4sd3`, always the weakest cell still allowed. Small version, worst setup slack: -1.56 at the
-start, -0.32 with the extra state, -0.84 with `dlygate4sd3` as a buffer, and about +0.95 once all of
-them were forbidden.
+start, -0.32 with the extra state, -0.84 with `dlygate4sd3` as a buffer, and +0.76 in the final layout with all of
+them forbidden.
+
+### Three surprises along the way
+- **A repair that never ends.** With a slew margin of 50 or 40 percent the repair step kept working on the
+  same nets for good. 30 percent finishes. `flow/run.sh` now gives up after 40 minutes.
+- **An X in the routed netlist.** The step counter of the small version had no reset. It is always
+  loaded before it is used, so nothing was wrong in silicon, but a 4-state simulator starts it as
+  *unknown* (X), and the gates passed the X on where the RTL did not. Started with random values
+  instead of X, the same netlist passed. The counter now has a reset, and the simulation is clean.
+- **Two tools, two dialects.** I had a signal called `inside`. That is a SystemVerilog keyword: Yosys
+  accepted it and Verilator refused. It is now `in_flight`.
 
 ### What the two versions are made of
-Before layout, in generic gates (`scripts/gates.sh`): 1,008 cells for the small version and 5,148 for the
-fast one. The difference is mostly storage. The small one has 113 flip-flops, and the fast one about
-1,565, because each of 37 stages must remember its own calculation.
+Before layout, in generic gates (`scripts/gates.sh`): 1,008 cells for the small version and 7,065 for the
+fast one. The difference is mostly storage. The small one has 113 flip-flops. The fast one
+has 2,297: each of 37 stages must remember its own calculation, and the FIFO store alone is
+40 x 14 = 560.
 
 <details><summary>Three questions for stage 5</summary>
 
@@ -380,7 +407,7 @@ fast one. The difference is mostly storage. The small one has 113 flip-flops, an
 2. Why is setup checked in the slow corner and hold in the quick one?
    *Setup fails when data is late, hold fails when data changes too early.*
 3. Why does the fast version have so many more flip-flops?
-   *It holds up to 37 calculations at once, and each one needs its own registers.*
+   *It holds up to 40 calculations at once, and each one needs its own registers.*
 </details>
 
 ## Stage 6: from gates to a layout
@@ -418,4 +445,123 @@ silicon, hot, low voltage: the worst for setup. `ff_n40C_1v95` is quick silicon,
 the worst for hold. `min`, `nom` and `max` in front are the wire resistance and capacitance. Three of
 each gives nine.
 
-@@RESULTS@@
+### Results
+Written by `cargo run --bin report` from `reports/*/metrics.json`. Worst means the worst of the nine corners.
+
+| Result | Small | Fast |
+|---|---|---|
+| Cell area (µm²) | 12167 | 136432 |
+| Cells | 1526 | 16538 |
+| Chip area with margin (µm²) | 27107 | 227176 |
+| Core area (µm²) | 21756 | 211453 |
+| Final core utilisation | 0.559 | 0.645 |
+| Wire length (µm) | 32334 | 270001 |
+| Setup slack, worst corner (ns) | 0.758 | 0.113 |
+| Setup slack, slow (100C, 1.60 V) (ns) | 0.937 | 0.198 |
+| Setup slack, typical (25C, 1.80 V) (ns) | 4.644 | 5.083 |
+| Setup slack, quick (-40C, 1.95 V) (ns) | 5.853 | 6.308 |
+| Hold slack, worst corner (ns) | 0.106 | 0.099 |
+| Setup violations | 0 | 0 |
+| Hold violations | 0 | 0 |
+| Max slew violations | 3 | 15 |
+| Max capacitance violations | 0 | 1 |
+| Max fanout violations | 1 | 125 |
+| DRC errors, Magic | 0 | 0 |
+| DRC errors, KLayout | 0 | 0 |
+| LVS errors | 0 | 0 |
+| Antenna violating nets | 0 | 0 |
+| Estimated power (W) | 0.0017 | 0.0424 |
+
+DRC, LVS, antenna, setup and hold pass in both. Three kinds of limit are still broken:
+
+| Limit | Small | Fast | What it means |
+|---|---|---|---|
+| Slew, 0.75 ns | 3, worst 0.78 | 15, worst 1.14 | A few signals rise slowly, only in the slow corners. 0.75 ns is LibreLane's setting. The cell library itself allows 1.5 ns, so the delays are still inside the measured tables |
+| Capacitance, 0.2 pF | 0 | 1, 0.236 | The first buffer of the clock tree drives 16 others |
+| Fanout, 10 loads | 1 | 125, worst 16 | All but one are clock buffers. The clock tree tool groups flip-flops by its own rule, not by this limit |
+
+I did not raise the limits to make the list empty. A stronger slew margin was the obvious fix, but the repair step
+then never finished.
+
+The tool also warns that it was not told where power enters, so its voltage drop numbers mean little.
+They are left out here. The power row is an estimate with default activity.
+
+### Worked example: the hold violation that was not in the pipeline
+An earlier layout of the fast version had 17 hold violations, worst -0.10 ns. A first guess would be the short
+paths from register to register. The report said otherwise: every one started at an input pin.
+One of them, in the slow corner (from the next run, which had 20):
+
+| | Time (ns) |
+|---|---|
+| The rule says the input may change | 2.00 after the clock edge |
+| Pin and one buffer | + 0.16 = **2.16**, the new value arrives |
+| Clock tree to that flip-flop | 2.08 |
+| Safety margin for the clock | + 0.25 |
+| Hold time of the flip-flop (negative here) | - 0.06 = **2.27**, the old value must stay until now |
+| Slack | 2.16 - 2.27 = **-0.11** |
+
+The new value arrives too early, because the clock itself needs 2.08 ns to arrive.
+- Turning on an extra repair after rough routing did nothing. It worked with wire estimates, and there
+  the paths looked fine.
+- What worked: `flow/layout.sdc` tells only the layout tools that inputs may change after 1.6 ns. They
+  added buffers. The final check uses the normal 2.0 ns rule in `flow/signoff.sdc`, and now gives
+  +0.10 ns. In my first try the final check silently used the 1.6 ns file too. I found that by looking for
+  the "input external delay" line in the report.
+
+Hold is also why the fast version is bigger than its logic: 5,792 hold buffers against 128 in the small one.
+
+### After the layout: does the routed netlist still work?
+LVS says the drawing matches the netlist. It does not say the netlist computes damage. So
+`flow/gate_sim.sh` runs the same testbench on the routed netlist with the SKY130 cell models, in a
+simulator that knows about X. Stall seed 8, 20% stalls:
+
+| Version | Corner cases | Random cases | Errors |
+|---|---|---|---|
+| Small | 4,065 | 4,000 | 0 |
+| Fast | 23,040 | 20,000 | 0 |
+
+The cells have no real delays in this simulation. Timing is what OpenSTA checked.
+
+### Making it again
+See "Run it" in the README. `reports/rtl.sha256` lists the exact RTL files behind the reports. To check:
+`sha256sum -c reports/rtl.sha256`. The 1,000 "missing route to pin" lines (the tool stops printing there) in
+`warnings.txt` come from a repair step that runs before the wires exist. The finished routing has 0
+disconnected pins.
+
+<details><summary>Three questions for stage 6</summary>
+
+1. The chip has a hold violation of 0.1 ns. Does a 20 ns clock help?
+   *No. Hold compares data with the same clock edge, so the period is not in the sum. The path needs more delay.*
+2. DRC and LVS are both clean. What can still be wrong?
+   *The logic itself. DRC checks that it can be made, LVS that it matches the netlist. Neither knows
+   the formula.*
+3. Why use one timing file for the layout and another for the final check?
+   *The stricter one makes the tools leave a margin. The final check must use the real rules, or a
+   pass would mean nothing.*
+</details>
+
+## Stage 7: small or fast?
+
+### Worked example: comparing them fairly
+Bigger and faster says little by itself, so divide.
+
+| | Small | Fast | Ratio |
+|---|---|---|---|
+| Cell area | 12,167 µm² | 136,432 µm² | 11.2 times larger |
+| Calculations per second at 100 MHz | 100 M / 125 = 0.8 M | 100 M | 125 times more |
+| Calculations per second per µm² | 66 | 733 | 11.1 times better |
+| Estimated energy per calculation, always busy | 1.71 mW / 0.8 M = 2.1 nJ | 42.5 mW / 100 M = 0.42 nJ | 5 times less |
+
+The fast one wins per area and per calculation, but only when it is kept busy. A battle needs a few damage
+values per turn. For that the small one is right: it answers in 1.24 µs, and nobody will notice the
+0.85 µs that the fast one saves.
+
+<details><summary>Three questions for stage 7</summary>
+
+1. The fast version is 125 times faster at many calculations. How much faster is it at one?
+   *About 3 times: 39 cycles against 124.*
+2. When would you choose the fast one?
+   *When a new calculation is waiting almost every cycle, such as a search over many possible moves.*
+3. Why is the energy figure only an estimate?
+   *The tool guesses how often each wire switches. It did not use the activity of a real simulation.*
+</details>

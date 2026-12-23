@@ -10,12 +10,12 @@ use std::{collections::HashMap, fs};
 
 /// Label, metric name, unit, digits after the point.
 const ROWS: [(&str, &str, &str, usize); 21] = [
-    ("Cell area", "design__instance__area__stdcell", "um2", 0),
+    ("Cell area", "design__instance__area__stdcell", "µm²", 0),
     ("Cells", "design__instance__count__stdcell", "", 0),
-    ("Chip area with margin", "design__die__area", "um2", 0),
-    ("Core area", "design__core__area", "um2", 0),
+    ("Chip area with margin", "design__die__area", "µm²", 0),
+    ("Core area", "design__core__area", "µm²", 0),
     ("Final core utilisation", "design__instance__utilization", "", 3),
-    ("Wire length", "route__wirelength", "um", 0),
+    ("Wire length", "route__wirelength", "µm", 0),
     ("Setup slack, worst corner", "timing__setup__ws", "ns", 3),
     ("Setup slack, slow (100C, 1.60 V)", "timing__setup__ws__corner:nom_ss_100C_1v60", "ns", 3),
     ("Setup slack, typical (25C, 1.80 V)", "timing__setup__ws__corner:nom_tt_025C_1v80", "ns", 3),
@@ -30,7 +30,7 @@ const ROWS: [(&str, &str, &str, usize); 21] = [
     ("DRC errors, KLayout", "klayout__drc_error__count", "", 0),
     ("LVS errors", "design__lvs_error__count", "", 0),
     ("Antenna violating nets", "antenna__violating__nets", "", 0),
-    ("Estimated power", "power__total", "W", 6),
+    ("Estimated power", "power__total", "W", 4),
 ];
 
 fn read(version: &str) -> HashMap<String, String> {

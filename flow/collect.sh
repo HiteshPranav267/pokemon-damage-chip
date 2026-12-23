@@ -21,6 +21,6 @@ for v in small fast; do
     python3 render.py "damage_$v.gds" "$v.png" 1000 2> /dev/null
   cp "$1/$v.png" "$out/layout.png"; cp "$1/$v.png" "ui/img/$v.png"
   # Warnings without the endless repeats.
-  sort "$run/warning.log" | uniq -c | sort -rn | head -40 > "$out/warnings.txt"
+  sed -E "s/pin [^ ]+ in net [^ ]+/pin ... in net .../" "$run/warning.log" | sort | uniq -c | sort -rn > "$out/warnings.txt"
 done
 sha256sum rtl/*.sv > reports/rtl.sha256      # the exact RTL these reports belong to

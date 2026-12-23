@@ -23,8 +23,10 @@ original game quirks we leave out.
 - Explain what each flow step does before running it.
 
 ## Status
-Stages 1 to 4 done (2026-12-23): Rust model, bit widths, small and fast RTL, simulation of the RTL and of
-the synthesised gates, and an interactive page in ui/. The formula above leaves out several steps;
-see the table in docs/notes.md.
+All 7 stages done (2026-12-23). Both versions went to GDS on SKY130 HD at 100 MHz: setup, hold, DRC, LVS and
+antenna pass. Still broken and listed in the README: slew (3 small, 15 fast), fanout (1, 125) and
+capacitance (0, 1). Nothing is proved; what is exhaustive and what is random is in the README.
+The formula above leaves out several steps; see the table in docs/notes.md.
 Default taken, not confirmed by Hitesh: a scaled defence of 0 is treated as 1. The game hangs there.
-Next: stage 5.
+If the RTL changes: rerun scripts/sim.sh, break.sh and gates.sh, then the layouts, or reports/ is stale.
+Next: nothing planned.

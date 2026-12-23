@@ -1,0 +1,25 @@
+// Written by model/src/bin/report.rs from reports/. Do not edit.
+const RESULTS = [
+  ["Cell area (µm²)", "12167", "136432"],
+  ["Cells", "1526", "16538"],
+  ["Chip area with margin (µm²)", "27107", "227176"],
+  ["Core area (µm²)", "21756", "211453"],
+  ["Final core utilisation", "0.559", "0.645"],
+  ["Wire length (µm)", "32334", "270001"],
+  ["Setup slack, worst corner (ns)", "0.758", "0.113"],
+  ["Setup slack, slow (100C, 1.60 V) (ns)", "0.937", "0.198"],
+  ["Setup slack, typical (25C, 1.80 V) (ns)", "4.644", "5.083"],
+  ["Setup slack, quick (-40C, 1.95 V) (ns)", "5.853", "6.308"],
+  ["Hold slack, worst corner (ns)", "0.106", "0.099"],
+  ["Setup violations", "0", "0"],
+  ["Hold violations", "0", "0"],
+  ["Max slew violations", "3", "15"],
+  ["Max capacitance violations", "0", "1"],
+  ["Max fanout violations", "1", "125"],
+  ["DRC errors, Magic", "0", "0"],
+  ["DRC errors, KLayout", "0", "0"],
+  ["LVS errors", "0", "0"],
+  ["Antenna violating nets", "0", "0"],
+  ["Estimated power (W)", "0.0017", "0.0424"],
+];
+const DIE_WIDTH_UM = [159.37, 471.3];
