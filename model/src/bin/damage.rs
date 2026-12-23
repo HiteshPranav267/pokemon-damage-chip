@@ -23,7 +23,6 @@ fn answer(numbers: &[u32]) -> String {
             Outcome::Hit(d) => d.to_string(),
             Outcome::Miss => "0 (miss)".to_string(),
             Outcome::NoDamage => "0 (no power)".to_string(),
-            Outcome::Freeze => "freeze".to_string(),
         },
         Err(message) => message.to_string(),
     }

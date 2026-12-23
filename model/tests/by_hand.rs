@@ -56,10 +56,12 @@ fn both_stats_shrink_when_one_passes_255() {
 
 #[test]
 fn tiny_stats_after_shrinking() {
-    // Attack is rescued from 0, defence is not.
+    // The game bumps attack from 0 to 1. It does not do that for defence and hangs, so
+    // the second half checks our own rule, not the game's behaviour.
     let t = calculate(&Inputs { attack: 3, defence: 300, ..START }).unwrap();
     assert_eq!((t.attack.quotient, t.attack_used), (0, 1));
-    assert_eq!(outcome(Inputs { attack: 300, defence: 3, ..START }), Outcome::Freeze);
+    let t = calculate(&Inputs { attack: 300, defence: 3, ..START }).unwrap();
+    assert_eq!((t.defence.quotient, t.defence_used), (0, 1));
 }
 
 #[test]

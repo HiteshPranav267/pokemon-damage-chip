@@ -4,7 +4,13 @@
 //! file engine/battle/core.asm. The routine names are given next to each step.
 //! No code is copied from there: this is a fresh description of the same arithmetic.
 
+//! One deliberate difference from the game: if scaling turns defence into 0, the game
+//! divides by zero and hangs. Here (and in the chip) that 0 is treated as 1.
+
+pub mod machine;
+pub mod shortcuts;
 pub mod wasm;
+pub mod widths;
 
 /// The largest value allowed before the final "+ 2".
 pub const CAP: u32 = 997;
@@ -48,8 +54,6 @@ pub enum Outcome {
     Miss,
     /// The move has no power, so nothing is calculated.
     NoDamage,
-    /// Scaling turned defence into 0. The real game divides by zero and hangs.
-    Freeze,
 }
 
 /// The value after every step, so tests and the web page can look inside.
@@ -60,6 +64,7 @@ pub struct Trace {
     pub attack: Div,
     pub attack_used: u32,
     pub defence: Div,
+    pub defence_used: u32,
     pub level_used: u32,
     pub level_fifth: Div,
     pub level_term: u32,
@@ -105,6 +110,7 @@ fn run(i: &Inputs) -> Trace {
         attack: Div::default(),
         attack_used: 0,
         defence: Div::default(),
+        defence_used: 0,
         level_used: 0,
         level_fifth: Div::default(),
         level_term: 0,
@@ -130,7 +136,8 @@ fn run(i: &Inputs) -> Trace {
     let shrink = if t.scaled { 4 } else { 1 };
     t.attack = divide(i.attack, shrink);
     t.defence = divide(i.defence, shrink);
-    t.attack_used = t.attack.quotient.max(1); // attack is rescued from 0, defence is not
+    t.attack_used = t.attack.quotient.max(1); // the game does this for attack...
+    t.defence_used = t.defence.quotient.max(1); // ...but not for defence: our own rule
 
     // 2. Level part. A critical hit doubles the level (same routine, .next).
     t.level_used = if i.critical { 2 * i.level } else { i.level };
@@ -140,11 +147,7 @@ fn run(i: &Inputs) -> Trace {
     // 3. The big product, then two divisions (CalculateDamage).
     t.times_power = t.level_term * i.power;
     t.times_attack = t.times_power * t.attack_used;
-    if t.defence.quotient == 0 {
-        t.outcome = Outcome::Freeze;
-        return t;
-    }
-    t.over_defence = divide(t.times_attack, t.defence.quotient);
+    t.over_defence = divide(t.times_attack, t.defence_used);
     t.over_fifty = divide(t.over_defence.quotient, 50);
 
     // 4. Cap first, then add 2. So the base is always 2 to 999.
@@ -176,4 +179,22 @@ fn run(i: &Inputs) -> Trace {
         d => Outcome::Hit(d),
     };
     t
+}
+
+/// Stats squeezed into one byte, as the RTL block prepare.sv does it.
+pub fn stats_in_a_byte(attack: u32, defence: u32) -> (u32, u32) {
+    let shift = if attack > 255 || defence > 255 { 2 } else { 0 };
+    ((attack >> shift).max(1), (defence >> shift).max(1))
+}
+
+/// Everything from the cap to the type effects, as the RTL block finish.sv does it.
+/// None of it needs a real multiplier or divider.
+pub fn finish(over_fifty: u32, i: &Inputs) -> u32 {
+    if i.power == 0 {
+        return 0;
+    }
+    let base = over_fifty.min(CAP) + 2;
+    let bonus = if i.same_type { base >> 1 } else { 0 };
+    let first = shortcuts::type_effect(base + bonus, i.effect[0]);
+    shortcuts::type_effect(first, i.effect[1])
 }

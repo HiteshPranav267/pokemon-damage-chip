@@ -1,5 +1,5 @@
 //! Tests that try every value, for the parts small enough to allow it.
-use damage_model::{Inputs, Outcome, calculate};
+use damage_model::{Inputs, calculate};
 
 const PLAIN: Inputs = Inputs {
     level: 50, power: 80, attack: 100, defence: 100,
@@ -9,19 +9,19 @@ const PLAIN: Inputs = Inputs {
 /// All 999 x 999 pairs of stats.
 #[test]
 fn every_stat_pair() {
-    let mut freezes = 0;
+    let mut bumped = 0;
     for attack in 1..=999 {
         for defence in 1..=999 {
             let t = calculate(&Inputs { attack, defence, ..PLAIN }).unwrap();
             assert!((1..=255).contains(&t.attack_used)); // fits in one byte
-            assert!(t.defence.quotient <= 255);
-            // The game hangs exactly when defence is 1 to 3 and attack forces scaling.
-            let expect_freeze = defence < 4 && attack > 255;
-            assert_eq!(t.outcome == Outcome::Freeze, expect_freeze);
-            freezes += expect_freeze as u32;
+            assert!((1..=255).contains(&t.defence_used));
+            // The game would hang exactly when defence is 1 to 3 and attack forces scaling.
+            let game_hangs = defence < 4 && attack > 255;
+            assert_eq!(t.defence.quotient == 0, game_hangs);
+            bumped += game_hangs as u32;
         }
     }
-    assert_eq!(freezes, 3 * 744); // defence 1, 2, 3 with attack 256 to 999
+    assert_eq!(bumped, 3 * 744); // defence 1, 2, 3 with attack 256 to 999
 }
 
 /// Every setting of the steps after "+ 2", for every base value 2 to 999.

@@ -5,6 +5,8 @@
 //! The page asks for one number at a time. Each call runs the whole model again,
 //! which is wasteful but means there is no stored state to go wrong.
 
+use crate::machine::Machine;
+use crate::widths::SIGNALS;
 use crate::{Div, Inputs, Outcome, Trace, calculate};
 
 /// `field` picks which number to return. The page has the same list, in the same order.
@@ -16,7 +18,6 @@ fn pick(t: &Trace, field: u32) -> u32 {
             Outcome::Hit(_) => 0,
             Outcome::Miss => 1,
             Outcome::NoDamage => 2,
-            Outcome::Freeze => 3,
         },
         1 => t.scaled as u32,
         2 => q(t.attack),
@@ -45,6 +46,7 @@ fn pick(t: &Trace, field: u32) -> u32 {
         25 => r(t.after_type[1]),
         26 => q(t.after_random),
         27 => r(t.after_random),
+        28 => t.defence_used,
         _ => u32::MAX,
     }
 }
@@ -77,4 +79,65 @@ pub extern "C" fn ui_value(
         Ok(trace) => pick(&trace, field),
         Err(_) => u32::MAX,
     }
+}
+
+/// How many bits the hardware gives to row `row` of the table.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_width(row: u32) -> u32 {
+    SIGNALS[row as usize].bits
+}
+
+/// A register of the small chip after `cycle` clock cycles. Same inputs as ui_value.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_machine(
+    register: u32,
+    cycle: u32,
+    level: u32,
+    power: u32,
+    attack: u32,
+    defence: u32,
+    critical: u32,
+    same_type: u32,
+    effect1: u32,
+    effect2: u32,
+    random: u32,
+) -> u32 {
+    let inputs = Inputs {
+        level,
+        power,
+        attack,
+        defence,
+        critical: critical != 0,
+        same_type: same_type != 0,
+        effect: [effect1, effect2],
+        random,
+    };
+    if calculate(&inputs).is_err() {
+        return u32::MAX;
+    }
+    // Always replay from the start. 122 cycles take no noticeable time.
+    let mut m = Machine::start(&inputs);
+    for _ in 0..cycle {
+        m = m.clock(&inputs);
+    }
+    match register {
+        0 => m.state as u32,
+        1 => m.step,
+        2 => m.count,
+        3 => m.x,
+        4 => m.prod,
+        5 => m.rem,
+        6 => m.op,
+        7 => m.division_line().0,
+        8 => m.division_line().1 as u32,
+        _ => u32::MAX,
+    }
+}
+
+/// Clock cycles to finish `n` calculations, one after the other with no gaps.
+/// The four numbers were measured in simulation (docs/notes.md, stage 4).
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_cycles(fast: u32, n: u32) -> u32 {
+    let (first, spacing) = if fast != 0 { (31, 1) } else { (123, 124) };
+    first + spacing * (n - 1)
 }

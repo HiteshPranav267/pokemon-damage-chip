@@ -1,0 +1,13 @@
+# Deliberate mistakes, used by scripts/break.sh. The old text must appear in the file.
+# name~file~version~old text~new text
+cap at 999, not 997~damage_small.sv~small~10'd997 : x[9:0]~10'd999 : x[9:0]
+cap at 999, not 997~damage_fast.sv~fast~? 10'd997~? 10'd999
+defence 0 stays 0~prepare.sv~both~(d == 8'd0) ? 8'd1~(d == 8'd0) ? 8'd0
+defence alone decides its scaling~prepare.sv~both~assign d = too_big~assign d = (|defence[9:8])
+bonus rounded up~finish.sv~both~{2'b00, base[9:1]}~({2'b00, base[9:1]} + {10'd0, base[0]})
+damage 1 is not skipped~damage_small.sv~small~finished > 13'd1~finished > 13'd0
+damage 1 is not skipped~damage_fast.sv~fast~finished > 13'd1~finished > 13'd0
+divide by 255 loses a carry~damage_fast.sv~fast~inner = m + {8'd0, m[20:8]}~inner = m
+answer is not held~damage_small.sv~small~DONE: if (out_ready) state~DONE: if (1'b1) state
+pipeline ignores the stall~damage_fast.sv~fast~= !out_valid || out_ready~= 1'b1
+one register ignores the stall~damage_fast.sv~fast~if (move) begin\n    product30~begin\n    product30

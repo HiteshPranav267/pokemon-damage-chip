@@ -25,7 +25,7 @@ The game also does these things around it:
 |---|---|
 | Stats above 255 | If either stat is above 255, **both** are divided by 4 so they fit in one byte |
 | Attack becomes 0 | Changed to 1 |
-| Defence becomes 0 | Not changed, so the game divides by zero and hangs |
+| Defence becomes 0 | Not changed, so the game divides by zero and hangs. **We use 1 instead, see below** |
 | Cap | Limited to 997 **before** the + 2, so the base is 2 to 999 |
 | Critical hit | Doubles the level, not the damage |
 | Same-type bonus | Adds half of the damage, rounded down |
@@ -65,9 +65,12 @@ Attack 256 and defence 103. Attack is too big for 8 bits, so both are divided by
 256 / 4 = 64 and 103 / 4 = 25, throwing away 3. The ratio goes from 2.49 to 2.56, so going from
 attack 255 to 256 raises the damage from 89 to 92 (level 50, power 80, random 255).
 
-With defence 3 the result is 3 / 4 = 0. That is the freeze. The model reports `Freeze` and
-does not guess a number. **The chip will need its own rule for this case. That is a decision for
-stage 2.**
+With defence 3 the result is 3 / 4 = 0, and the game divides by it and hangs.
+
+**Our own rule:** the model and the chip use 1 when scaled defence is 0. This is the one place where
+they differ from the original game on purpose. A chip must not hang, and the game already does the
+same for attack. Hitesh has not confirmed this choice yet. To change it, edit one line in `run` in
+`model/src/lib.rs`, one in `stats_in_a_byte`, and one in `rtl/prepare.sv`.
 
 ### Idea 3: quotient and remainder
 A hardware divider gives both numbers. The model keeps both too: `Div { quotient, remainder }`.
@@ -90,8 +93,8 @@ quotient * divisor + remainder must equal the number we started with.
   all 999 x 999 stat pairs at one level and power; and every base value 2 to 999 with every
   bonus, effect pair and random value.
 - **Randomly, against someone else's code:** 60,000 random inputs compared with the Gen 1 part of
-  `@smogon/calc` 0.12.0. 59,944 matched. The other 56 are the freeze case, where that calculator
-  uses defence 1 instead. This was a one-time check with a script that is not in the repo, because
+  `@smogon/calc` 0.12.0. All matched. In 56 of them the real game would hang; that calculator also
+  uses defence 1 there. This was a one-time check with a script that is not in the repo, because
   it had to replace the calculator's stat inputs with ours.
 - **Not proved.** The whole input space was not tried.
 
@@ -104,3 +107,150 @@ quotient * divisor + remainder must equal the number we started with.
 - Accuracy, fixed-damage moves, one-hit KO moves, multi-hit moves, confusion damage, Counter,
   Substitute, and stopping at the target's remaining HP.
 - Levels above 100, which only glitches reach.
+
+<details><summary>Three questions for stage 1</summary>
+
+1. Why can x2 then x0.5 give a different answer from x0.5 then x2?
+   *Halving an odd number first loses the remainder, and doubling cannot bring it back.*
+2. Attack 300, defence 3. What does the game do, and what do we do?
+   *Both are divided by 4, defence becomes 0, and the game hangs on the division. We use 1.*
+3. How can the damage be 5992 when there is a cap of 997?
+   *The cap comes before the + 2, the same-type bonus and the type effects.*
+</details>
+
+## Stage 2: how many wires, and two ways to build it
+
+### Bit widths
+A number up to N needs enough bits to count to N. Example: 20910 is above 16383 (14 bits) and
+below 32768, so it needs 15 bits.
+
+The question is what the *largest* value of each step is. Every step grows when its input grows,
+except division by defence, which is largest when defence is 1. So one set of inputs gives every
+maximum at once: level 100, critical, power 255, attack 255, defence 1.
+
+Attack is 255 and not 999 because 999 is divided by 4 and becomes 249.
+
+| Value | Largest | Bits |
+|---|---|---|
+| Attack and defence after scaling | 255 | 8 |
+| Level (doubled by a critical) | 200 | 8 |
+| Two fifths of the level | 80 | 7 |
+| Level term (+ 2) | 82 | 7 |
+| Times power | 20,910 | 15 |
+| Times attack | 5,332,050 | 23 |
+| Divided by defence | 5,332,050 | 23 |
+| Divided by 50 | 106,641 | 17 |
+| After the cap | 997 | 10 |
+| Base (+ 2) | 999 | 10 |
+| After the same-type bonus | 1,498 | 11 |
+| After the first type effect | 2,996 | 12 |
+| After both type effects | 5,992 | 13 |
+| Damage | 5,992 | 13 |
+
+`cargo run --bin widths` prints this table. `model/tests/widths.rs` tries every level, critical,
+power and one-byte attack to check that nothing goes above it.
+
+### Dividing without a divider
+Division is the expensive part. Look at each divisor before building one:
+
+| Divisor | Trick | Cost |
+|---|---|---|
+| Type effects, x 0.5, 1 or 2 | Shift | Wires and a multiplexer |
+| Same-type bonus, half | Shift and add | One adder |
+| 5 | x 205, then drop 10 bits | A small multiplier |
+| 50 | Halve, x 5243, then drop 17 bits | A multiplier |
+| 255 | Add shifted copies | Two adders and a + 1 |
+| **Defence** | None. It changes every time | A real divider |
+
+Worked example for 5: 205 / 1024 = 0.2002, just above one fifth. So 2 x 51 = 102 gives
+102 * 205 = 20910, and 20910 / 1024 = 20.4, which drops to 20. Correct, since 102 / 5 = 20.4.
+
+The error grows with the input, so each trick has a limit. `model/tests/shortcuts.rs` tries every
+input that can occur. It earned its place: my first two versions of the 255 trick were wrong. One
+overflowed 32 bits. A shorter one, `(m + (m >> 8) + (m >> 16)) >> 8`, gives 253 wrong answers.
+
+### Two architectures
+
+| | Small | Fast |
+|---|---|---|
+| Idea | One 1-bit multiplier and one 1-bit divider, used in turns | A pipeline where every step has its own hardware |
+| Divisions by 5, 50, 255 | On the shared divider | By multiplication |
+| Division by defence | 23 cycles on the shared divider | 23 copies of the divider step, in a row |
+| Accepting edge to answer edge | 123 cycles | 31 cycles |
+| New calculation | Every 124 cycles | Every cycle |
+
+It is one worker doing seven jobs, against an assembly line with 31 stations. The line does not
+finish the *first* item 124 times sooner. It is about 4 times sooner for one, and 124 times faster
+for a long queue.
+
+The small one's cycle count: 4 divisions of 23, 3 multiplications of 8, and 6 cycles in between to
+load the next operation. 92 + 24 + 6 = 122 cycles of work, plus the edge that hands it over.
+
+Two choices that keep the small one simple:
+- It always takes the same time. Damage 0 or 1 must skip the random step, so it multiplies by 255
+  and divides by 255 there, which changes nothing.
+- It divides even when it could stop early.
+
+A possible saving in the fast one, not done: a quotient above 65535 always ends at the cap, so only
+16 divider stages are really needed, plus a check for overflow.
+
+<details><summary>Three questions for stage 2</summary>
+
+1. Why is attack 255, not 999, the worst case for the multiplier?
+   *Stats above 255 are divided by 4, so 999 becomes 249.*
+2. Why does dividing by 50 not need a divider, while dividing by defence does?
+   *50 never changes, so 1/50 can be worked out in advance. Defence is different every time.*
+3. The fast version is not 124 times quicker for a single calculation. Why?
+   *A pipeline improves throughput. One item still has to pass through all 31 stages.*
+</details>
+
+## Stage 3: the SystemVerilog
+
+| File | What it is |
+|---|---|
+| `rtl/prepare.sv` | Stat scaling and level doubling. Shared |
+| `rtl/finish.sv` | + 2, bonus and type effects. Shared |
+| `rtl/div_step.sv` | One line of long division. Shared |
+| `rtl/damage_small.sv` | State machine around one multiplier and one divider |
+| `rtl/damage_fast.sv` | The 31-stage pipeline |
+
+### Long division in binary
+The same as on paper, but each digit is only 0 or 1, so the only question is "does it fit?".
+13 / 5, that is 1101 / 101:
+
+| Bring down | Remainder becomes | Does 5 fit? | Answer so far |
+|---|---|---|---|
+| 1 | 1 | no | 0 |
+| 1 | 11 (3) | no | 00 |
+| 0 | 110 (6) | yes, 1 left | 001 |
+| 1 | 11 (3) | no | 0010 |
+
+Answer 2, remainder 3. `div_step.sv` does one row. In the small version, register `x` starts with the
+number and ends with the answer: each cycle one bit leaves at the top and one answer bit enters at
+the bottom.
+
+### The valid/ready handshake
+- `valid`: the sender has data. `ready`: the receiver can take it.
+- The transfer happens on a clock edge where both are 1.
+- Once `valid` is 1, the sender must hold it and the data until the transfer.
+
+Example: the answer is ready in cycle 10 but the receiver is busy until cycle 13. The chip holds the
+answer in cycles 10 to 13, and hands it over at the end of 13. The fast version does this by
+stopping the whole pipeline. That is simple, but one signal (`move`) has to reach every register.
+
+### Choices worth explaining in an interview
+- Only the control registers are reset. The data registers are always loaded before they are used.
+- An input outside its range gives a meaningless answer but never a hang.
+- Type effects use a 2-bit code (0: x0, 1: x0.5, 2: x1, 3: x2), so there is no illegal value.
+- The lint warning "bits not used" is switched off, because dropping low bits is how we divide. All
+  other lint checks are on.
+
+<details><summary>Three questions for stage 3</summary>
+
+1. Why does the subtraction in `div_step` need an extra bit?
+   *The top bit becomes the borrow. It tells whether the divisor was too big to fit.*
+2. Why are the data registers not reset?
+   *They are always written before they are read. Leaving out the reset saves area and routing.*
+3. What would go wrong if one pipeline register ignored `move`?
+   *During a stall it would be overwritten by the next item. That is one of the planted mistakes.*
+</details>
