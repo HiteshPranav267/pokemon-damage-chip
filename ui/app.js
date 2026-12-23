@@ -233,6 +233,13 @@ for (const example of EXAMPLES) {
   $("examples").append(button);
 }
 
+// ---- The layouts. results.js is written by model/src/bin/report.rs from the real reports.
+if (typeof RESULTS !== "undefined") {
+  $("chip").hidden = false;
+  document.querySelector("#results tbody").innerHTML = RESULTS.map(([name, small, fast]) =>
+    `<tr><th scope="row">${name}</th><td>${small}</td><td>${fast}</td></tr>`).join("");
+}
+
 if (typeof MODEL_WASM === "undefined") {
   $("answer").textContent = "ui/model.js is missing. In the model folder, run: cargo run --bin build_ui";
 } else {

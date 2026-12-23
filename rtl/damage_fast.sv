@@ -27,6 +27,7 @@ module damage_fast (
     output logic        miss        // the type effects brought the damage to 0
 );
   localparam int STAGES = 31;
+  localparam int SIDE_BITS = 14;     // the size of side_t below
 
   // Inputs that are needed after the divider travel alongside it.
   typedef struct packed {
@@ -60,8 +61,8 @@ module damage_fast (
     power1   <= power;
     attack1  <= attack_used;
     defence1 <= defence_used;
-    side1    <= '{no_power: power == 8'd0, same_type: same_type,
-                  effect1: effect1, effect2: effect2, random: random};
+    // Same order as side_t. Yosys does not read the '{name: value} form.
+    side1    <= {power == 8'd0, same_type, effect1, effect2, random};
   end
 
   // ---- Stage 2: 2 x level / 5 + 2, with 1/5 as 205/1024
@@ -95,7 +96,9 @@ module damage_fast (
   logic [23:0][22:0] x;              // row n is the value after n division steps
   logic [23:0][ 7:0] rem;
   logic [23:0][ 7:0] div;
-  side_t [23:0]      side;
+  // Plain bits, not side_t: Yosys gets the index of an array of structs wrong, and then
+  // removes most of the design. scripts/gates.sh is there to catch that kind of thing.
+  logic [23:0][SIDE_BITS-1:0] side;
 
   always_ff @(posedge clk) if (move) begin
     x[0]    <= product3 * attack3;

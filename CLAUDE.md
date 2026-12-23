@@ -23,6 +23,8 @@ original game quirks we leave out.
 - Explain what each flow step does before running it.
 
 ## Status
-Stage 1 done (2026-12-23): Rust model checked against pret/pokered, tests, and an interactive page in
-ui/. The formula above leaves out several steps; see the table in docs/notes.md.
-Next: stage 2. First decide what the chip does when scaled defence is 0.
+Stages 1 to 4 done (2026-12-23): Rust model, bit widths, small and fast RTL, simulation of the RTL and of
+the synthesised gates, and an interactive page in ui/. The formula above leaves out several steps;
+see the table in docs/notes.md.
+Default taken, not confirmed by Hitesh: a scaled defence of 0 is treated as 1. The game hangs there.
+Next: stage 5.

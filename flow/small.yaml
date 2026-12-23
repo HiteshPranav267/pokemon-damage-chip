@@ -1,0 +1,11 @@
+# LibreLane settings for the small version. Everything except the design name and files is the
+# same as in the other one, so the comparison is fair.
+DESIGN_NAME: damage_small
+VERILOG_FILES:
+  - dir::rtl/prepare.sv
+  - dir::rtl/finish.sv
+  - dir::rtl/div_step.sv
+  - dir::rtl/damage_small.sv
+CLOCK_PORT: clk
+CLOCK_PERIOD: 10          # nanoseconds, so 100 MHz
+FP_CORE_UTIL: 45          # percent of the core filled with cells at the start

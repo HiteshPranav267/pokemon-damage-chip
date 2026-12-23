@@ -91,6 +91,18 @@
       <input type="number" id="jobs" min="1" max="10000" value="10"></p>
     <div id="race"></div>
   </section>
+
+  <section class="screen wide" aria-labelledby="chip-title" id="chip" hidden>
+    <h2 id="chip-title">The two layouts</h2>
+    <p>Drawn at the same scale, straight from the finished GDS files. SKY130 process, 100 MHz clock.
+    Both went through LibreLane with the same settings. Neither has been manufactured.</p>
+    <div id="layouts">
+      <figure><img src="img/small.png" alt="Layout of the small version"><figcaption>Small</figcaption></figure>
+      <figure><img src="img/fast.png" alt="Layout of the fast version"><figcaption>Fast</figcaption></figure>
+    </div>
+    <div class="scroll"><table id="results"><thead><tr><th scope="col">Result</th><th scope="col">Small</th>
+      <th scope="col">Fast</th></tr></thead><tbody></tbody></table></div>
+  </section>
 </main>
 
 <footer>
@@ -99,6 +111,7 @@
   compiled to WebAssembly.</p>
 </footer>
 <script src="model.js"></script>
+<script src="results.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

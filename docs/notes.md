@@ -166,7 +166,7 @@ Worked example for 5: 205 / 1024 = 0.2002, just above one fifth. So 2 x 51 = 102
 102 * 205 = 20910, and 20910 / 1024 = 20.4, which drops to 20. Correct, since 102 / 5 = 20.4.
 
 The error grows with the input, so each trick has a limit. `model/tests/shortcuts.rs` tries every
-input that can occur. It earned its place: my first two versions of the 255 trick were wrong. One
+input that can occur. It earned its place: the first two versions of the 255 trick were wrong. One
 overflowed 32 bits. A shorter one, `(m + (m >> 8) + (m >> 16)) >> 8`, gives 253 wrong answers.
 
 ### Two architectures
@@ -253,4 +253,75 @@ stopping the whole pipeline. That is simple, but one signal (`move`) has to reac
    *They are always written before they are read. Leaving out the reset saves area and routing.*
 3. What would go wrong if one pipeline register ignored `move`?
    *During a stall it would be overwritten by the next item. That is one of the planted mistakes.*
+</details>
+
+## Stage 4: testing the hardware
+
+### How the testbench works
+The Rust model writes a file. Each line is one set of inputs and the right answer. The testbench
+(`tb/tb_damage.sv`) then has four jobs, which are the usual parts of a layered testbench in one file:
+
+| Part | Here |
+|---|---|
+| Driver | Puts inputs on the pins, with random gaps |
+| Monitor | Watches both handshakes |
+| Scoreboard | A queue of expected answers, oldest first |
+| Checker | Compares, and also checks that a waiting answer never changes |
+
+Example of why the queue is needed: in the fast version 31 calculations can be inside at once. When an
+answer comes out, it belongs to the *oldest* one that went in.
+
+### What was run
+`bash scripts/sim.sh` in WSL, with Verilator 5.055 devel. The vector seed picks the inputs. The other seed picks
+the gaps and stalls.
+
+| Version | Vectors | Vector seed | Stall seed, chance | Wrong |
+|---|---|---|---|---|
+| Both | 138,240 corner cases | none, fixed list | 1, 0% and 2, 40% | 0 |
+| Small | 300,000 random | 20261223 | 4, 30% | 0 |
+| Fast | 3,000,000 random | 424242 | 3, 0% and 4, 30% | 0 |
+
+The small one gets fewer because each answer takes 124 cycles.
+
+The small version is also compared with the Rust machine model register by register: 246,000 clock
+cycles (2,000 calculations), all identical. That is what makes the clock-by-clock view on the page
+trustworthy.
+
+This is random testing plus chosen corners. It is not exhaustive and not a proof: there are far too
+many input combinations to try them all.
+
+### Testing the tests
+A testbench that always says PASS is useless, so `bash scripts/break.sh` plants 11 mistakes, one at a
+time, and expects a failure. All 11 are caught.
+
+The interesting one is "defence 0 stays 0". The 20,000 random vectors **miss it**; only the corner
+cases catch it. Defence 1 after scaling gives such a big damage that it almost always hits the cap of
+997, and dividing by 0 in this divider gives all ones, which hits the same cap. The two only differ for
+a very weak move. Random testing rarely gets there, so corner cases have to be chosen by thinking.
+
+### A bug in the testbench itself
+The first version failed with "sent 20000, checked 19999" and no wrong answers. It decided pass or fail
+in the same clock edge as the last answer. With `<=`, the counter only shows its new value one cycle
+later. The fix was to wait until `checked` equals `sent`.
+
+### The same code can mean different things to two tools
+Verilator passed everything, but Yosys turned the fast version into **57 cells**. The pipeline used an
+array of structs, `side_t [23:0] side`. Yosys gave the wrong meaning to its index, decided the value
+was undefined, and removed almost everything. The warning was one line: "Range select out of bounds".
+
+A 57-cell layout could still pass the factory checks, because they only ask "is the drawing legal and
+does it match the netlist?", never "is the netlist right?".
+
+The fix was to use plain bits for the array. `bash scripts/gates.sh` now synthesises both versions and
+runs the same testbench on the resulting gates: 138,240 corners and 20,000 random inputs each, 0
+wrong. After the fix the fast version has 5,131 generic cells and the small one 1,025.
+
+<details><summary>Three questions for stage 4</summary>
+
+1. Why does the testbench need a queue for the fast version?
+   *Up to 31 calculations are inside at once, so the expected answers must wait in order.*
+2. Random vectors missed one planted mistake. What does that teach?
+   *Random inputs rarely reach special cases. Corner cases must be chosen on purpose.*
+3. Why add random stalls?
+   *Without them, bugs in holding data or stopping the pipeline never show.*
 </details>
