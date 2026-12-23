@@ -1,4 +1,4 @@
-//! The cycle-by-cycle model must agree with the plain formula, and always take 122 cycles.
+//! The cycle-by-cycle model must agree with the plain formula, and always take 123 cycles.
 use damage_model::{Inputs, calculate, machine::*};
 
 /// A tiny random number generator (xorshift), so the test needs no library.
@@ -34,7 +34,7 @@ fn random_inputs_match_the_formula() {
             cycles += 1;
             assert!(m.x < 1 << 23 && m.prod < 1 << 23 && m.rem < 256 && m.op < 256);
         }
-        assert_eq!(cycles, 122);
+        assert_eq!(cycles, 123);
         assert_eq!(m.damage(), calculate(&i).unwrap().after_random.quotient, "{i:?}");
     }
 }

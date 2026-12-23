@@ -10,4 +10,4 @@ damage 1 is not skipped~damage_fast.sv~fast~finished > 13'd1~finished > 13'd0
 divide by 255 loses a carry~damage_fast.sv~fast~inner = m + {8'd0, m[20:8]}~inner = m
 answer is not held~damage_small.sv~small~DONE: if (out_ready) state~DONE: if (1'b1) state
 pipeline ignores the stall~damage_fast.sv~fast~= !out_valid || out_ready~= 1'b1
-one register ignores the stall~damage_fast.sv~fast~if (move) begin\n    product30~begin\n    product30
+one register ignores the stall~damage_fast.sv~fast~if (move) begin\n    product33~begin\n    product33

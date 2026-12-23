@@ -6,7 +6,7 @@ const FIELDS = ["outcome", "scaled", "attack", "attackLost", "attackUsed", "defe
   "type1", "type1Lost", "type2", "type2Lost", "final", "finalLost", "defenceUsed"];
 const REFUSED = 0xffffffff;
 const HIT = 0, MISS = 1, NO_POWER = 2;
-const LAST_CYCLE = 122;
+const LAST_CYCLE = 123;
 const NUMBERS = ["level", "power", "attack", "defence", "random"];
 
 const $ = id => document.getElementById(id);
@@ -134,7 +134,7 @@ function draw() {
 // ---- The small chip, clock by clock
 
 const OPS = ["2 × level ÷ 5", "× power", "× attack", "÷ defence", "÷ 50", "× random", "÷ 255"];
-const MUL = 1, DIV = 2, LOAD = 3;
+const MUL = 1, DIV = 2, LOAD = 3, FINISH = 4;
 let playing = null;
 
 function drawMachine(i) {
@@ -152,8 +152,9 @@ function drawMachine(i) {
   } else if (state === MUL) {
     text = `Multiplying by the operand, top bit first. That bit is ${op >= 128 ? 1 : 0}, so double the product${op >= 128 ? " and add x" : ""}.`;
   } else if (state === LOAD) {
-    text = step === 4 ? "Between operations: cap at 997, add 2, same-type bonus and type effects, all in one cycle. They are only additions and shifts."
-      : "Between operations: load the next multiplier or divisor.";
+    text = step === 4 ? "Between operations: cap at 997." : "Between operations: load the next multiplier or divisor.";
+  } else if (state === FINISH) {
+    text = "Add 2, same-type bonus and both type effects, all in one cycle. They are only additions and shifts.";
   } else {
     text = `Done. The answer in x is ${x}.`;
   }
@@ -176,7 +177,7 @@ function stop() {
 }
 
 function moveTo(cycle) {
-  $("cycle").value = cycle; // the slider keeps it between 0 and 122
+  $("cycle").value = cycle; // the slider keeps it between 0 and 123
   drawMachine(readInputs());
 }
 

@@ -158,7 +158,7 @@ Division is the expensive part. Look at each divisor before building one:
 | Type effects, x 0.5, 1 or 2 | Shift | Wires and a multiplexer |
 | Same-type bonus, half | Shift and add | One adder |
 | 5 | x 205, then drop 10 bits | A small multiplier |
-| 50 | Halve, x 5243, then drop 17 bits | A multiplier |
+| 50 | Halve, x 5243, then drop 17 bits | Two small multipliers and an adder |
 | 255 | Add shifted copies | Two adders and a + 1 |
 | **Defence** | None. It changes every time | A real divider |
 
@@ -176,15 +176,16 @@ overflowed 32 bits. A shorter one, `(m + (m >> 8) + (m >> 16)) >> 8`, gives 253 
 | Idea | One 1-bit multiplier and one 1-bit divider, used in turns | A pipeline where every step has its own hardware |
 | Divisions by 5, 50, 255 | On the shared divider | By multiplication |
 | Division by defence | 23 cycles on the shared divider | 23 copies of the divider step, in a row |
-| Accepting edge to answer edge | 123 cycles | 31 cycles |
-| New calculation | Every 124 cycles | Every cycle |
+| Accepting edge to answer edge | 124 cycles | 34 cycles |
+| New calculation | Every 125 cycles | Every cycle |
 
-It is one worker doing seven jobs, against an assembly line with 31 stations. The line does not
-finish the *first* item 124 times sooner. It is about 4 times sooner for one, and 124 times faster
+It is one worker doing seven jobs, against an assembly line with 34 stations. The line does not
+finish the *first* item 125 times sooner. It is under 4 times sooner for one, and 125 times faster
 for a long queue.
 
 The small one's cycle count: 4 divisions of 23, 3 multiplications of 8, and 6 cycles in between to
-load the next operation. 92 + 24 + 6 = 122 cycles of work, plus the edge that hands it over.
+load the next operation, and 1 more for the bonus and type effects. 92 + 24 + 6 + 1 = 123 cycles of work,
+plus the edge that hands it over. (Both cycle counts grew a little in stage 5, to meet the clock.)
 
 Two choices that keep the small one simple:
 - It always takes the same time. Damage 0 or 1 must skip the random step, so it multiplies by 255
@@ -200,8 +201,8 @@ A possible saving in the fast one, not done: a quotient above 65535 always ends 
    *Stats above 255 are divided by 4, so 999 becomes 249.*
 2. Why does dividing by 50 not need a divider, while dividing by defence does?
    *50 never changes, so 1/50 can be worked out in advance. Defence is different every time.*
-3. The fast version is not 124 times quicker for a single calculation. Why?
-   *A pipeline improves throughput. One item still has to pass through all 31 stages.*
+3. The fast version is not 125 times quicker for a single calculation. Why?
+   *A pipeline improves throughput. One item still has to pass through all 34 stages.*
 </details>
 
 ## Stage 3: the SystemVerilog
@@ -212,7 +213,7 @@ A possible saving in the fast one, not done: a quotient above 65535 always ends 
 | `rtl/finish.sv` | + 2, bonus and type effects. Shared |
 | `rtl/div_step.sv` | One line of long division. Shared |
 | `rtl/damage_small.sv` | State machine around one multiplier and one divider |
-| `rtl/damage_fast.sv` | The 31-stage pipeline |
+| `rtl/damage_fast.sv` | The 34-stage pipeline |
 
 ### Long division in binary
 The same as on paper, but each digit is only 0 or 1, so the only question is "does it fit?".
@@ -268,7 +269,7 @@ The Rust model writes a file. Each line is one set of inputs and the right answe
 | Scoreboard | A queue of expected answers, oldest first |
 | Checker | Compares, and also checks that a waiting answer never changes |
 
-Example of why the queue is needed: in the fast version 31 calculations can be inside at once. When an
+Example of why the queue is needed: in the fast version 34 calculations can be inside at once. When an
 answer comes out, it belongs to the *oldest* one that went in.
 
 ### What was run
@@ -281,9 +282,9 @@ the gaps and stalls.
 | Small | 300,000 random | 20261223 | 4, 30% | 0 |
 | Fast | 3,000,000 random | 424242 | 3, 0% and 4, 30% | 0 |
 
-The small one gets fewer because each answer takes 124 cycles.
+The small one gets fewer because each answer takes 125 cycles.
 
-The small version is also compared with the Rust machine model register by register: 246,000 clock
+The small version is also compared with the Rust machine model register by register: 248,000 clock
 cycles (2,000 calculations), all identical. That is what makes the clock-by-clock view on the page
 trustworthy.
 
@@ -314,12 +315,12 @@ does it match the netlist?", never "is the netlist right?".
 
 The fix was to use plain bits for the array. `bash scripts/gates.sh` now synthesises both versions and
 runs the same testbench on the resulting gates: 138,240 corners and 20,000 random inputs each, 0
-wrong. After the fix the fast version has 5,131 generic cells and the small one 1,025.
+wrong. The fast version has 5,260 generic cells and the small one 1,007.
 
 <details><summary>Three questions for stage 4</summary>
 
 1. Why does the testbench need a queue for the fast version?
-   *Up to 31 calculations are inside at once, so the expected answers must wait in order.*
+   *Up to 34 calculations are inside at once, so the expected answers must wait in order.*
 2. Random vectors missed one planted mistake. What does that teach?
    *Random inputs rarely reach special cases. Corner cases must be chosen on purpose.*
 3. Why add random stalls?

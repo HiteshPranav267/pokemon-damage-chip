@@ -1,8 +1,8 @@
 // Small version: one 1-bit-per-cycle multiplier and one 1-bit-per-cycle divider,
 // shared by seven operations. One calculation at a time.
 //
-// It works for 122 clock cycles, always. From the clock edge that accepts the inputs to
-// the edge that can hand over the answer is 123 edges. (The fast version needs 31.)
+// It works for 123 clock cycles, always. From the clock edge that accepts the inputs to
+// the edge that can hand over the answer is 124 edges. (The fast version needs 34.)
 // model/src/machine.rs is the same machine in Rust, and is compared cycle by cycle.
 //
 // Inputs must be in range (level 1-100, stats 1-999, random 217-255). Outside that the
@@ -28,7 +28,7 @@ module damage_small (
     output logic [12:0] damage,
     output logic        miss        // the type effects brought the damage to 0
 );
-  typedef enum logic [2:0] {IDLE, MUL, DIV, LOAD, DONE} state_t;
+  typedef enum logic [2:0] {IDLE, MUL, DIV, LOAD, FINISH, DONE} state_t;
   state_t state;
 
   logic [2:0] step;       // which of the seven operations
@@ -56,8 +56,10 @@ module damage_small (
   logic        no_power;
   assign no_power = (power_q == 8'd0);
   assign capped   = (x > 23'd997) ? 10'd997 : x[9:0];
+  // The cap and the rest are done in two separate cycles (LOAD, then FINISH). In one cycle
+  // the path was too long for 100 MHz at the slow corner. See docs/notes.md, stage 5.
   finish u_finish (
-      .capped(capped), .no_power(no_power), .same_type(same_type_q),
+      .capped(x[9:0]), .no_power(no_power), .same_type(same_type_q),
       .effect1(effect1_q), .effect2(effect2_q), .damage(finished)
   );
 
@@ -74,7 +76,8 @@ module damage_small (
         IDLE: if (in_valid) state <= DIV;
         MUL, DIV: if (count == 5'd0) state <= (step == 3'd6) ? DONE : LOAD;
         // Steps 1, 2 and 5 multiply. The rest divide.
-        LOAD: state <= (step == 3'd0 || step == 3'd1 || step == 3'd4) ? MUL : DIV;
+        LOAD: state <= (step == 3'd4) ? FINISH : (step == 3'd0 || step == 3'd1) ? MUL : DIV;
+        FINISH: state <= MUL;
         DONE: if (out_ready) state <= IDLE;
         default: state <= IDLE;
       endcase
@@ -116,7 +119,7 @@ module damage_small (
       end
 
       LOAD: begin
-        step  <= step + 3'd1;
+        if (step != 3'd4) step <= step + 3'd1;
         prod  <= 23'd0;
         rem   <= 8'd0;
         count <= 5'd22;
@@ -125,14 +128,17 @@ module damage_small (
           3'd1: begin x <= prod; op <= attack_q; count <= 5'd7; end
           3'd2: begin x <= prod; op <= defence_q; end
           3'd3: op <= 8'd50;
-          // Damage 0 and 1 skip the random step. Using 255 gives x * 255 / 255 = x.
-          3'd4: begin
-            x     <= {10'd0, finished};
-            op    <= (finished > 13'd1) ? random_q : 8'd255;
-            count <= 5'd7;
-          end
+          3'd4: x <= {13'd0, capped};
           default: begin x <= prod; op <= 8'd255; end
         endcase
+      end
+
+      FINISH: begin
+        step  <= step + 3'd1;
+        x     <= {10'd0, finished};
+        // Damage 0 and 1 skip the random step. Using 255 gives x * 255 / 255 = x.
+        op    <= (finished > 13'd1) ? random_q : 8'd255;
+        count <= 5'd7;
       end
 
       default: ;  // DONE: hold everything until the answer is taken

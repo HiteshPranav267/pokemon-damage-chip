@@ -9,3 +9,7 @@ VERILOG_FILES:
 CLOCK_PORT: clk
 CLOCK_PERIOD: 10          # nanoseconds, so 100 MHz
 FP_CORE_UTIL: 45          # percent of the core filled with cells at the start
+# Delay cells are made to be slow. Without this line the tool used them as ordinary buffers.
+EXTRA_EXCLUDED_CELLS:
+  - sky130_fd_sc_hd__clkdlybuf*
+  - sky130_fd_sc_hd__dlymetal6s*

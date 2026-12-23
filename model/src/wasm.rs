@@ -115,7 +115,7 @@ pub extern "C" fn ui_machine(
     if calculate(&inputs).is_err() {
         return u32::MAX;
     }
-    // Always replay from the start. 122 cycles take no noticeable time.
+    // Always replay from the start. 123 cycles take no noticeable time.
     let mut m = Machine::start(&inputs);
     for _ in 0..cycle {
         m = m.clock(&inputs);
@@ -138,6 +138,6 @@ pub extern "C" fn ui_machine(
 /// The four numbers were measured in simulation (docs/notes.md, stage 4).
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_cycles(fast: u32, n: u32) -> u32 {
-    let (first, spacing) = if fast != 0 { (31, 1) } else { (123, 124) };
+    let (first, spacing) = if fast != 0 { (34, 1) } else { (124, 125) };
     first + spacing * (n - 1)
 }

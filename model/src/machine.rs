@@ -12,6 +12,7 @@ pub enum State {
     Mul,
     Div,
     Load,
+    Finish,
     Done,
 }
 
@@ -59,6 +60,14 @@ impl Machine {
                 self.count_down(&mut n);
             }
             State::Load => self.load_next(&mut n, i),
+            State::Finish => {
+                let damage = crate::finish(self.x, i);
+                n.step = 5;
+                n.x = damage;
+                n.op = if damage > 1 { i.random } else { 255 };
+                n.count = 7;
+                n.state = State::Mul;
+            }
             State::Idle | State::Done => {}
         }
         n
@@ -82,21 +91,26 @@ impl Machine {
     /// Between operations: tidy up the last result and set up the next one.
     fn load_next(self, n: &mut Machine, i: &Inputs) {
         let (attack, defence) = crate::stats_in_a_byte(i.attack, i.defence);
-        n.step = self.step + 1;
         n.prod = 0;
         n.rem = 0;
+        n.count = 22;
+        if self.step == 4 {
+            // The cap gets a cycle of its own, to keep the longest path short.
+            n.state = State::Finish;
+            n.x = self.x.min(crate::CAP);
+            return;
+        }
+        n.step = self.step + 1;
         (n.state, n.x, n.op) = match self.step {
             0 => (State::Mul, self.x + 2, i.power),
             1 => (State::Mul, self.prod, attack),
             2 => (State::Div, self.prod, defence),
             3 => (State::Div, self.x, 50),
-            4 => {
-                let damage = crate::finish(self.x, i);
-                (State::Mul, damage, if damage > 1 { i.random } else { 255 })
-            }
             _ => (State::Div, self.prod, 255),
         };
-        n.count = if n.state == State::Mul { 7 } else { 22 };
+        if n.state == State::Mul {
+            n.count = 7;
+        }
     }
 
     /// The answer, valid when `state` is Done.
