@@ -8,6 +8,8 @@ The Gen 1 Pokémon damage formula as a digital block, taken from a Rust model to
 Unofficial fan project for learning. Not affiliated with or endorsed by Nintendo, Game Freak or
 The Pokémon Company. It contains no official artwork, sprites or logos.
 
+**[Try it in your browser](https://hiteshpranav267.github.io/pokemon-damage-chip/)**
+
 ![The page showing every rounding step](docs/screenshot.png)
 
 ## Run it
