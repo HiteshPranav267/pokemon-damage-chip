@@ -69,7 +69,7 @@ With defence 3 the result is 3 / 4 = 0, and the game divides by it and hangs.
 
 **Our own rule:** the model and the chip use 1 when scaled defence is 0. This is the one place where
 they differ from the original game on purpose. A chip must not hang, and the game already does the
-same for attack. Hitesh has not confirmed this choice yet. To change it, edit one line in `run` in
+same for attack. To change it, edit one line in `run` in
 `model/src/lib.rs`, one in `stats_in_a_byte`, and one in `rtl/prepare.sv`.
 
 ### Idea 3: quotient and remainder

@@ -27,6 +27,6 @@ All 7 stages done (2026-12-23). Both versions went to GDS on SKY130 HD at 100 MH
 antenna pass. Still broken and listed in the README: slew (3 small, 15 fast), fanout (1, 125) and
 capacitance (0, 1). Nothing is proved; what is exhaustive and what is random is in the README.
 The formula above leaves out several steps; see the table in docs/notes.md.
-Default taken, not confirmed by Hitesh: a scaled defence of 0 is treated as 1. The game hangs there.
+Settled 2026-12-24 (Hitesh left it to Claude): a scaled defence of 0 is treated as 1. The game hangs there.
 If the RTL changes: rerun scripts/sim.sh, break.sh and gates.sh, then the layouts, or reports/ is stale.
 Next: nothing planned.
