@@ -29,4 +29,7 @@ capacitance (0, 1). Nothing is proved; what is exhaustive and what is random is 
 The formula above leaves out several steps; see the table in docs/notes.md.
 Settled 2026-12-24 (Hitesh left it to Claude): a scaled defence of 0 is treated as 1. The game hangs there.
 If the RTL changes: rerun scripts/sim.sh, break.sh and gates.sh, then the layouts, or reports/ is stale.
+Page and manual redone 2026-12-29: a battle between Tick (small) and Brigade (fast), six missions, six tabs. The
+JavaScript only draws; damage comes from the Rust model. Manual source is docs/manual/ (Typst); the README says how to rebuild it.
+If the page or model changes, retake the pictures and rebuild the PDF.
 Next: nothing planned.

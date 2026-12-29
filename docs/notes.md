@@ -565,3 +565,26 @@ values per turn. For that the small one is right: it answers in 1.24 µs, and no
 3. Why is the energy figure only an estimate?
    *The tool guesses how often each wire switches. It did not use the activity of a real simulation.*
 </details>
+
+## The page and the manual (December 2026)
+
+**Two creatures.** Tick is the small version and Brigade the fast one. They were made up for this project. In
+the pictures they are 18 and 53 squares wide, the same ratio as the two layouts (159 and 471 µm).
+
+**Who calculates.** The browser code draws; it does not know the formula. Each hit goes to the Rust model with
+the attacker's level, stats, move power, effects and a random number. The page calls that number the "luck
+roll", from 217 to 255.
+
+**What did rounding cost?** `without_rounding` in the model keeps every fraction, so the page can compare. For the
+worked example that gives 122.83 against 122. It still applies the limit of 997. Dividing both
+stats by 4 is left out, because without rounding it cancels. It is for the page, not for the hardware.
+
+**Why the race can be drawn.** `ui_done` says how many answers are out after a number of cycles:
+
+    small: first after 124, then one every 125     1,000 answers: 124 + 999 x 125 = 124,999 cycles
+    fast:  first after 39, then one every cycle    1,000 answers:  39 + 999       =   1,038 cycles
+
+That is 120.4 times quicker, and it gets closer to 125 the longer the queue is.
+
+**Manual.** `docs/manual/` holds the source. The code excerpts are cut out of the real files when the book is made,
+and the numbered marks on the pictures are measured in the browser, so rebuilding it brings both up to date.

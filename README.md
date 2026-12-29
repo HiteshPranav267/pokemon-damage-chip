@@ -1,6 +1,6 @@
 # pokemon-damage-chip
 
-![The two finished layouts at the same scale: the small version next to the much larger fast one](docs/layouts.png)
+[![A battle between two chips. The small one has just done 29 damage to the large one](docs/screenshot.png)](https://hiteshpranav267.github.io/pokemon-damage-chip/)
 
 The Gen 1 Pokémon damage formula as a digital block, taken from a Rust model to a finished chip layout
 (GDS) with open-source tools, in a small and a fast version.
@@ -8,9 +8,28 @@ The Gen 1 Pokémon damage formula as a digital block, taken from a Rust model to
 Unofficial fan project for learning. Not affiliated with or endorsed by Nintendo, Game Freak or
 The Pokémon Company. It contains no official artwork, sprites or logos.
 
-**[Try it in your browser](https://hiteshpranav267.github.io/pokemon-damage-chip/)**
+**[Play it in your browser](https://hiteshpranav267.github.io/pokemon-damage-chip/)** or
+**[read the manual (PDF, 29 pages)](docs/Damage_Chip_Manual.pdf)**
 
-![The page showing every rounding step](docs/screenshot.png)
+<a href="docs/Damage_Chip_Manual.pdf"><img src="docs/manual/cover.png" width="260" alt="Cover of the manual: a tiny one-eyed chip looks up at a huge scowling one"></a>
+
+## What the page does
+Tick (the small chip) fights Brigade (the fast one). Pick a move, then tap the damage to see how it was worked
+out. Six short missions lead you around, and you can skip them.
+
+| Tab | What you can do |
+|---|---|
+| Battle | Fight, and take any hit apart |
+| Workbench | Change any input. See every rounding step, a chart, or all 39 luck rolls |
+| Inside the chip | Follow the small chip clock by clock, and be its divider |
+| Race | Find out when the fast chip is worth its size |
+| Layouts | Drag one real layout over the other, zoom in, read the reports |
+| Checks | What was tested, and what is still wrong |
+
+All damage numbers come from the Rust model, compiled to WebAssembly. Nothing is sent anywhere, and it works
+with a keyboard, by touch and offline. The browser runs the model, not the hardware.
+
+![The two finished layouts at the same scale: the small version next to the much larger fast one](docs/layouts.png)
 
 ## Run it
 The page needs only Rust. In the `model` folder:
@@ -102,3 +121,12 @@ The full story, stage by stage, is in [docs/notes.md](docs/notes.md).
   the slow corners (worst 1.14 ns, flow limit 0.75, cell library limit 1.5). Fanout: 1 and 125, all but one on clock
   buffers. Capacitance: 1, on the first clock buffer of the fast version. None of these were waived.
 - Voltage drop in the power grid was not properly checked.
+
+## Making the manual again
+Needs [Typst](https://typst.app) 0.15, Node, and Python with Playwright (it uses Microsoft Edge). From the
+project folder, after building the page:
+
+    node docs/manual/art.mjs                 # the pixel art of the page
+    python docs/manual/screenshots.py        # pictures of the page
+    typst compile --root . docs/manual/manual.typ docs/Damage_Chip_Manual.pdf
+    typst compile --root . --pages 1 --ppi 100 docs/manual/manual.typ docs/manual/cover.png
