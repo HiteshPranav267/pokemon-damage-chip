@@ -3,118 +3,210 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gen 1 damage, one rounding at a time</title>
+<title>Damage chip: a battle you can take apart</title>
+<meta name="description" content="Two small chips fight. Tap any hit to see how the number was worked out, then watch the hardware do it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z' fill='%231b1464'/%3E%3Cpath d='M1 1h10v10H1z' fill='%23e4007c'/%3E%3Cpath d='M3 3h6v5H3z' fill='%23fff'/%3E%3Cpath d='M6 4h2v3H6z' fill='%231b1464'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Gen 1 damage, one rounding at a time</h1>
-  <p>Change a number and follow it down the list. Every division drops a remainder, and those
-  small losses are why the order of the steps matters.</p>
+  <div class="bar">
+    <a class="logo" href="#battle" data-px="Damage chip" data-colour="Y">Damage chip</a>
+    <a class="book" href="https://github.com/HiteshPranav267/pokemon-damage-chip/blob/main/docs/Damage_Chip_Manual.pdf">Manual (PDF)</a>
+  </div>
+  <nav aria-label="Parts of this page">
+    <a href="#battle">Battle</a>
+    <a href="#bench">Workbench</a>
+    <a href="#chip">Inside the chip</a>
+    <a href="#race">Race</a>
+    <a href="#layouts">Layouts</a>
+    <a href="#checks">Checks</a>
+  </nav>
 </header>
 
+<aside id="mission" aria-label="Missions"></aside>
+
 <main>
-  <form id="inputs" autocomplete="off">
-    <fieldset>
-      <legend>Attacker and target</legend>
+<p id="problem" class="box" hidden></p>
+
+<section id="battle" aria-labelledby="battle-title">
+  <h1 id="battle-title" class="quiet">Battle</h1>
+  <p class="lead" id="lead">Two chips fight, using the damage formula I turned into a real chip layout.
+    <b>Pick a move for <span id="mine">Tick</span>.</b></p>
+
+  <div id="scene">
+    <div class="side" id="left"><div class="health" id="health0"></div><div class="body" id="body0"></div></div>
+    <div class="side" id="right"><div class="health" id="health1"></div><div class="body" id="body1"></div></div>
+  </div>
+  <p id="said" class="box" role="status"></p>
+
+  <div id="moves" role="group" aria-label="Moves"></div>
+  <p class="small"><button type="button" class="link" id="swap">Play as Brigade instead</button>
+    <button type="button" class="link" id="restart">Start again</button></p>
+</section>
+
+<section id="bench" aria-labelledby="bench-title" hidden>
+  <h1 id="bench-title" data-px="Workbench">Workbench</h1>
+  <p class="lead">Move a slider and watch the damage follow.</p>
+  <div class="split">
+    <form id="inputs" autocomplete="off">
       <div class="num"><label for="level">Level</label>
-        <input type="range" data-for="level" min="1" max="100" aria-label="Level slider">
-        <input type="number" id="level" min="1" max="100" value="50"></div>
+        <input type="number" id="level" min="1" max="100">
+        <input type="range" data-for="level" min="1" max="100" aria-label="Level slider"></div>
       <div class="num"><label for="power">Move power</label>
-        <input type="range" data-for="power" min="0" max="255" aria-label="Move power slider">
-        <input type="number" id="power" min="0" max="255" value="80"></div>
+        <input type="number" id="power" min="0" max="255">
+        <input type="range" data-for="power" min="0" max="255" aria-label="Move power slider"></div>
       <div class="num"><label for="attack">Attack</label>
-        <input type="range" data-for="attack" min="1" max="999" aria-label="Attack slider">
-        <input type="number" id="attack" min="1" max="999" value="120"></div>
+        <input type="number" id="attack" min="1" max="999">
+        <input type="range" data-for="attack" min="1" max="999" aria-label="Attack slider"></div>
       <div class="num"><label for="defence">Defence</label>
-        <input type="range" data-for="defence" min="1" max="999" aria-label="Defence slider">
-        <input type="number" id="defence" min="1" max="999" value="100"></div>
-      <div class="num"><label for="random">Random value</label>
-        <input type="range" data-for="random" min="217" max="255" aria-label="Random value slider">
-        <input type="number" id="random" min="217" max="255" value="236"></div>
-    </fieldset>
+        <input type="number" id="defence" min="1" max="999">
+        <input type="range" data-for="defence" min="1" max="999" aria-label="Defence slider"></div>
+      <div class="num"><label for="random">Luck roll</label>
+        <input type="number" id="random" min="217" max="255">
+        <input type="range" data-for="random" min="217" max="255" aria-label="Luck roll slider"></div>
+      <details id="extras">
+        <summary>Bonuses: <span id="extras-now"></span></summary>
+        <label class="tick"><input type="checkbox" id="same"> Same-type bonus</label>
+        <label class="tick"><input type="checkbox" id="critical"> Critical hit</label>
+        <label class="pick">Effect applied first
+          <select id="effect1"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
+          <option value="10">normal (×1)</option><option value="20">strong (×2)</option></select></label>
+        <label class="pick">Effect applied second
+          <select id="effect2"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
+          <option value="10">normal (×1)</option><option value="20">strong (×2)</option></select></label>
+      </details>
+      <label class="pick">Load an example
+        <select id="examples"><option value="">Choose one…</option></select></label>
+      <p id="why" class="small" role="status"></p>
+    </form>
 
-    <fieldset>
-      <legend>Modifiers</legend>
-      <label class="tick"><input type="checkbox" id="same" checked> Same-type bonus</label>
-      <label class="tick"><input type="checkbox" id="critical"> Critical hit</label>
-      <div class="pick"><label for="effect1">Effect applied first</label>
-        <select id="effect1"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
-        <option value="10">normal (×1)</option><option value="20" selected>strong (×2)</option></select></div>
-      <div class="pick"><label for="effect2">Effect applied second</label>
-        <select id="effect2"><option value="0">none (×0)</option><option value="5">weak (×0.5)</option>
-        <option value="10" selected>normal (×1)</option><option value="20">strong (×2)</option></select></div>
-    </fieldset>
+    <div id="answer-side">
+      <div id="answer" role="status"></div>
+      <p id="freeze" class="box warn" hidden></p>
+      <div class="views" role="group" aria-label="What to show">
+        <button type="button" data-view="steps" aria-pressed="true">Step by step</button>
+        <button type="button" data-view="chart" aria-pressed="false">Chart</button>
+        <button type="button" data-view="luck" aria-pressed="false">Luck</button>
+      </div>
+      <div id="view-steps">
+        <label class="tick small"><input type="checkbox" id="bits"> Show the wires: each value in binary, as wide as it is in the chip</label>
+        <table>
+          <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col">Kept</th>
+          <th scope="col">Dropped</th></tr></thead>
+          <tbody id="steps"></tbody>
+        </table>
+      </div>
+      <div id="view-chart" hidden>
+        <label class="pick inline">Damage for every value of
+          <select id="axis"><option value="attack">attack</option><option value="defence">defence</option>
+          <option value="level">level</option><option value="power">move power</option><option value="random">luck roll</option></select></label>
+        <label class="tick small"><input type="checkbox" id="near"> Close up: 100 values at a time</label>
+        <div id="chart"></div>
+        <div class="row"><button type="button" id="less">− 1</button><button type="button" id="more">+ 1</button>
+          <p id="chart-says" role="status"></p></div>
+        <p class="small">Drag along the chart, or use the two buttons.</p>
+      </div>
+      <div id="view-luck" hidden>
+        <p id="range"></p>
+        <div id="cells"></div>
+      </div>
+    </div>
+  </div>
+</section>
 
-    <fieldset>
-      <legend>Try one of these</legend>
-      <div id="examples"></div>
-      <p id="why" aria-live="polite"></p>
-    </fieldset>
-  </form>
-
-  <section class="screen" aria-label="Calculation">
-    <p id="answer" aria-live="polite">Loading the model…</p>
-    <label class="tick"><input type="checkbox" id="bits"> Show the wires: each value in binary, at the width it has in the chip</label>
-    <table>
-      <thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col">Kept</th>
-      <th scope="col">Thrown away</th></tr></thead>
-      <tbody id="steps"></tbody>
-    </table>
-    <p class="key">Kept values on a dark background are the ones that moved with your last change.</p>
-
-    <h2>All 39 random values</h2>
-    <p id="range"></p>
-    <div id="cells"></div>
-  </section>
-
-  <section class="screen wide" aria-labelledby="clock-title">
-    <h2 id="clock-title">Inside the small chip, clock by clock</h2>
-    <p>The small version has one multiplier and one divider, and each handles a single bit per clock
-    cycle. Seven operations take turns. These are the registers for the inputs above.</p>
-    <div id="ops" aria-hidden="true"></div>
-    <div class="clock">
-      <button type="button" id="back">Back</button>
+<section id="chip" aria-labelledby="chip-title" hidden>
+  <h1 id="chip-title" data-px="Inside the chip">Inside the chip</h1>
+  <p class="lead">Tick has one multiplier and one divider, and each handles a single bit per
+    <button type="button" class="term" data-term="cycle">clock cycle</button>. Seven jobs take turns.</p>
+  <p id="doing" class="small"></p>
+  <div id="ops" role="group" aria-label="Jump to a job"></div>
+  <div class="split machine">
+    <div>
+      <p id="now" class="box"></p>
+      <div id="guess" class="row" role="group" aria-label="Guess the next bit"></div>
+      <div class="row">
+        <button type="button" id="back">Back</button>
+        <button type="button" id="forward" class="main">Next cycle</button>
+        <button type="button" id="play">Play</button>
+      </div>
       <input type="range" id="cycle" min="0" max="123" value="0" aria-label="Clock cycle">
-      <button type="button" id="forward">Forward</button>
-      <button type="button" id="play">Play</button>
     </div>
-    <p id="now" aria-live="off"></p>
     <dl id="registers"></dl>
-  </section>
+  </div>
+</section>
 
-  <section class="screen wide" aria-labelledby="race-title">
-    <h2 id="race-title">Small against fast</h2>
-    <p>The fast version is a pipeline. It starts a new calculation every clock cycle, but it needs far
-    more hardware.</p>
-    <p><label for="jobs">Calculations in a row</label>
-      <input type="number" id="jobs" min="1" max="10000" value="10"></p>
-    <div id="race"></div>
-  </section>
+<section id="race" aria-labelledby="race-title" hidden>
+  <h1 id="race-title" data-px="Race">Race</h1>
+  <p class="lead">Tick does one calculation at a time. Brigade is a
+    <button type="button" class="term" data-term="pipeline">pipeline</button>: it starts a new one every cycle.</p>
+  <div class="row"><label for="jobs">Calculations in a row</label>
+    <input type="number" id="jobs" min="1" max="10000" value="10">
+    <button type="button" class="link" data-jobs="1">1</button>
+    <button type="button" class="link" data-jobs="10">10</button>
+    <button type="button" class="link" data-jobs="1000">1000</button>
+    <button type="button" class="main" id="go">Go</button></div>
+  <div id="lanes"></div>
+  <p id="race-says" class="box" role="status"></p>
+  <p class="small">The cycle counts were measured in simulation. The times are for the 100 MHz
+    clock both layouts were built for.</p>
+</section>
 
-  <section class="screen wide" aria-labelledby="chip-title" id="chip" hidden>
-    <h2 id="chip-title">The two layouts</h2>
-    <p>Drawn at the same scale, straight from the finished GDS files. SKY130 process, 100 MHz clock.
-    Both went through LibreLane with the same settings. Neither has been manufactured.</p>
-    <div id="layouts">
-      <figure><img src="img/small.png" alt="Layout of the small version"><figcaption>Small</figcaption></figure>
-      <figure><img src="img/fast.png" alt="Layout of the fast version"><figcaption>Fast</figcaption></figure>
-    </div>
-    <p>Timing, DRC, LVS and antenna checks pass. Some slew, capacitance and fanout limits do not, and
-    they are in the table as reported. The notes explain them.</p>
-    <div class="scroll"><table id="results"><thead><tr><th scope="col">Result</th><th scope="col">Small</th>
-      <th scope="col">Fast</th></tr></thead><tbody></tbody></table></div>
-  </section>
+<section id="layouts" aria-labelledby="layouts-title" hidden>
+  <h1 id="layouts-title" data-px="Two layouts">Two layouts</h1>
+  <p class="lead">These are the finished drawings, at the same scale. <b>Drag Tick on top of Brigade.</b></p>
+  <div class="desk"><div>
+  <div id="table-top">
+    <figure id="big"><img src="img/fast.png" alt="Layout of Brigade, the fast version" draggable="false"></figure>
+    <button type="button" id="little" aria-label="Tick's layout. Drag it, or use the arrow keys"><img src="img/small.png" alt="" draggable="false"></button>
+  </div>
+  <div class="row"><label for="zoom">Look closer</label><input type="range" id="zoom" min="1" max="5" step="0.1" value="1">
+    <span class="small" id="zoom-says"></span></div>
+  </div><div id="facts"></div></div>
+  <details><summary>Every number from the reports</summary>
+    <p class="small">Tap a row to see what it means.</p>
+    <table id="results"><thead><tr><th scope="col">Result</th><th scope="col">Tick (small)</th><th scope="col">Brigade (fast)</th></tr></thead><tbody></tbody></table>
+  </details>
+</section>
+
+<section id="checks" aria-labelledby="checks-title" hidden>
+  <h1 id="checks-title" data-px="How sure is it?">How sure is it?</h1>
+  <p class="lead">Nothing here is proved. This is what was tested, and how hard.</p>
+  <div class="cards">
+    <article><h2>Every case tried</h2><p>In Rust: all 998,001 pairs of attack and defence at one level and power, every
+      base damage from 2 to 999 with every bonus and luck roll, and every input of the tricks that replace dividers.</p></article>
+    <article><h2>Random and corner cases</h2><p>In the hardware: 138,240 chosen corner cases for both versions, then
+      300,000 random ones for Tick and 3,000,000 for Brigade. No wrong answers.</p></article>
+    <article><h2>Testing the tests</h2><p>11 mistakes were planted in the hardware, one at a time. The tests caught all 11.
+      Random inputs missed one of them, and a chosen corner case found it.</p></article>
+    <article><h2>Not fixed</h2><p>Some electrical limits are still broken: slow edges (3 in Tick, 15 in Brigade), too many
+      loads on a wire (1 and 125) and one overloaded clock buffer. Nothing has been manufactured.</p></article>
+  </div>
+  <h2>Where the numbers on this page come from</h2>
+  <p>One Rust model of the formula. The tests run it, it writes the test cases for the hardware, and it is
+    compiled to <button type="button" class="term" data-term="wasm">WebAssembly</button> to run in this page. The clock-by-clock view matched the
+    hardware on every register for 248,000 cycles.</p>
+  <p>The two creatures, their moves, health and kinds were made up for this page. The chip only knows numbers.</p>
+</section>
 </main>
 
+<dialog id="xray" aria-labelledby="xray-title">
+  <div id="xray-in"></div>
+</dialog>
+<div id="tip" role="status" hidden></div>
+
 <footer>
-  <p>Unofficial fan project for learning digital design. Not affiliated with or endorsed by Nintendo,
-  Game Freak or The Pokémon Company. The numbers come from the Rust model in <code>model/</code>,
-  compiled to WebAssembly.</p>
-  <p><a href="https://github.com/HiteshPranav267/pokemon-damage-chip">Code, tests and notes on GitHub</a></p>
+  <p>Unofficial fan project for learning chip design. Not affiliated with or endorsed by Nintendo, Game Freak
+    or The Pokémon Company. The creatures here are original and no official artwork is used.
+    <a href="https://github.com/HiteshPranav267/pokemon-damage-chip">Code, tests and notes on GitHub</a></p>
 </footer>
 <script src="model.js"></script>
 <script src="results.js"></script>
-<script src="app.js"></script>
+<script src="art.js"></script>
+<script src="core.js"></script>
+<script src="battle.js"></script>
+<script src="bench.js"></script>
+<script src="chip.js"></script>
+<script src="missions.js"></script>
 </body>
 </html>
