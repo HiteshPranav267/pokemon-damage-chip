@@ -181,6 +181,30 @@ fn run(i: &Inputs) -> Trace {
     t
 }
 
+/// The same steps with every fraction kept, to show what the rounding changed.
+/// This is for the web page only. The chip never sees a fraction, and the game never did.
+/// The cap still applies, and the random step is skipped whenever the real calculation skips it.
+pub fn without_rounding(i: &Inputs) -> Result<f64, &'static str> {
+    let t = calculate(i)?; // `?` hands the error to the caller, or unwraps the value
+    if t.outcome == Outcome::NoDamage {
+        return Ok(0.0);
+    }
+    // Dividing both stats by 4 cancels out when nothing is rounded, so it is left out.
+    let level = 2.0 * t.level_used as f64 / 5.0 + 2.0;
+    let product = level * i.power as f64 * i.attack as f64;
+    let mut damage = (product / i.defence as f64 / 50.0).min(CAP as f64) + 2.0;
+    if i.same_type {
+        damage *= 1.5;
+    }
+    for effect in i.effect {
+        damage *= effect as f64 / 10.0;
+    }
+    if t.after_type[1].quotient > 1 {
+        damage *= i.random as f64 / 255.0;
+    }
+    Ok(damage)
+}
+
 /// Stats squeezed into one byte, as the RTL block prepare.sv does it.
 pub fn stats_in_a_byte(attack: u32, defence: u32) -> (u32, u32) {
     let shift = if attack > 255 || defence > 255 { 2 } else { 0 };

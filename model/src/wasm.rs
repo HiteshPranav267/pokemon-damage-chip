@@ -7,7 +7,7 @@
 
 use crate::machine::Machine;
 use crate::widths::SIGNALS;
-use crate::{Div, Inputs, Outcome, Trace, calculate};
+use crate::{Div, Inputs, Outcome, Trace, calculate, without_rounding};
 
 /// `field` picks which number to return. The page has the same list, in the same order.
 fn pick(t: &Trace, field: u32) -> u32 {
@@ -140,4 +140,54 @@ pub extern "C" fn ui_machine(
 pub extern "C" fn ui_cycles(fast: u32, n: u32) -> u32 {
     let (first, spacing) = if fast != 0 { (39, 1) } else { (124, 125) };
     first + spacing * (n - 1)
+}
+
+/// How many answers have come out by clock cycle `cycle`, if work is always waiting.
+/// The other way round from ui_cycles, for drawing the race.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_done(fast: u32, cycle: u32) -> u32 {
+    let (first, spacing) = if fast != 0 { (39, 1) } else { (124, 125) };
+    if cycle < first { 0 } else { (cycle - first) / spacing + 1 }
+}
+
+/// The damage if no fraction was ever dropped. Not a number (NaN) if the inputs are refused.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_without_rounding(
+    level: u32,
+    power: u32,
+    attack: u32,
+    defence: u32,
+    critical: u32,
+    same_type: u32,
+    effect1: u32,
+    effect2: u32,
+    random: u32,
+) -> f64 {
+    let inputs = Inputs {
+        level,
+        power,
+        attack,
+        defence,
+        critical: critical != 0,
+        same_type: same_type != 0,
+        effect: [effect1, effect2],
+        random,
+    };
+    without_rounding(&inputs).unwrap_or(f64::NAN)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ui_cycles, ui_done};
+
+    #[test]
+    fn race_functions_agree() {
+        for fast in [0, 1] {
+            assert_eq!(ui_done(fast, 0), 0);
+            for n in 1..=1000 {
+                let end = ui_cycles(fast, n);
+                assert_eq!((ui_done(fast, end - 1), ui_done(fast, end)), (n - 1, n));
+            }
+        }
+    }
 }
