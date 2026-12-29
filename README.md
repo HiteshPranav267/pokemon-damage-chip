@@ -8,14 +8,20 @@ The Gen 1 Pokémon damage formula as a digital block, taken from a Rust model to
 Unofficial fan project for learning. Not affiliated with or endorsed by Nintendo, Game Freak or
 The Pokémon Company. It contains no official artwork, sprites or logos.
 
-**[Play it in your browser](https://hiteshpranav267.github.io/pokemon-damage-chip/)** or
-**[read the manual (PDF, 29 pages)](docs/Damage_Chip_Manual.pdf)**
+## How to use it
+
+**Live page: [hiteshpranav267.github.io/pokemon-damage-chip](https://hiteshpranav267.github.io/pokemon-damage-chip/)**. Nothing to install, and it works on a phone.
+
+1. Pick a move for Tick (the small chip), who fights Brigade (the fast one).
+2. **Tap the damage number** to see how it was worked out, step by step.
+3. Open **Workbench** and change any input. The answer and every rounding step follow at once.
+4. Open **Race** to find out when the fast chip is worth its size.
+
+Six short missions lead you around, and you can skip them.
+
+**[Read the manual](docs/Damage_Chip_Manual.pdf)** (PDF, 29 pages) for the whole story.
 
 <a href="docs/Damage_Chip_Manual.pdf"><img src="docs/manual/cover.png" width="260" alt="Cover of the manual: a tiny one-eyed chip looks up at a huge scowling one"></a>
-
-## What the page does
-Tick (the small chip) fights Brigade (the fast one). Pick a move, then tap the damage to see how it was worked
-out. Six short missions lead you around, and you can skip them.
 
 | Tab | What you can do |
 |---|---|
@@ -31,7 +37,7 @@ with a keyboard, by touch and offline. The browser runs the model, not the hardw
 
 ![The two finished layouts at the same scale: the small version next to the much larger fast one](docs/layouts.png)
 
-## Run it
+## Run it yourself
 The page needs only Rust. In the `model` folder:
 
     rustup target add wasm32-unknown-unknown
